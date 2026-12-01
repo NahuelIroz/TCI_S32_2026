@@ -308,7 +308,11 @@ export default function Home({
     return (
       <EstadoMaquinas
         onBack={() => setPantalla("home")}
-        onNuevaMaquina={() => setPantalla("altaMaquinaria")}
+        onNuevaMaquina={
+          usuario.rol === "ENCARGADO"
+            ? () => setPantalla("altaMaquinaria")
+            : undefined
+        }
       />
     );
   }

@@ -1,5 +1,3 @@
-"""Servicio de negocio para procesar y resolver lecturas del escáner QR."""
-
 from sqlmodel import Session
 from app.models.scanner import ScannerResultado, TipoEntidadQR
 from app.repositories.scanner_repository import ScannerRepository
@@ -15,14 +13,16 @@ class ScannerService:
     def resolver_codigo(
         self,
         session: Session,
-        codigo: str
+        codigo: str,
     ) -> ScannerResultado:
         codigo_limpio = codigo.strip()
 
-        # 1. Intentar buscar como Repuesto en la base de datos
         repuesto = self.repository.buscar_repuesto(session, codigo_limpio)
         if repuesto:
-            repuesto_dto = self.repuesto_service.convertir_respuesta(repuesto)
+            reservado = self.repuesto_service.reserva_repository.sumar_reservado_activo(
+                session, repuesto.id
+            )
+            repuesto_dto = self.repuesto_service.convertir_respuesta(repuesto, reservado)
             return ScannerResultado(
                 codigo=codigo_limpio,
                 encontrado=True,
@@ -31,7 +31,6 @@ class ScannerService:
                 repuesto=repuesto_dto,
             )
 
-        # 2. Intentar buscar como Máquina en la base de datos
         maquina = self.repository.buscar_maquina(session, codigo_limpio)
         if maquina:
             return ScannerResultado(
@@ -42,7 +41,6 @@ class ScannerService:
                 maquina=maquina,
             )
 
-        # 3. Código no reconocido
         return ScannerResultado(
             codigo=codigo_limpio,
             encontrado=False,

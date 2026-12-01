@@ -1,13 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.dependencies import get_maquina_service
+from app.dependencies import get_maquina_service, requerir_roles
 from app.models.maquina import (
-    MaquinaAltaBOMRead,
-    MaquinaRead,
-    MaquinaCreate,
-    MaquinaUpdate,
     MaquinaActivoUpdate,
+    MaquinaAltaBOMCreate,
+    MaquinaAltaBOMRead,
+    MaquinaCreate,
+    MaquinaRead,
+    MaquinaUpdate,
 )
+from app.models.usuario import RolUsuario, Usuario
 from app.services.maquina_service import MaquinaService
 
 
@@ -39,20 +41,18 @@ def obtener_maquina(
     try:
         return service.obtener_por_id(maquina_id)
     except ValueError as error:
-        raise HTTPException(
-            status_code=404,
-            detail=str(error),
-        ) from error
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
 
 @router.post(
     "",
     response_model=MaquinaRead,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
 )
 def crear_maquina(
     datos: MaquinaCreate,
     service: MaquinaService = Depends(get_maquina_service),
+    usuario: Usuario = Depends(requerir_roles(RolUsuario.ENCARGADO)),
 ):
     return service.crear(datos)
 
@@ -60,11 +60,12 @@ def crear_maquina(
 @router.post(
     "/alta-bom",
     response_model=MaquinaAltaBOMRead,
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
 )
 def crear_maquina_con_bom(
-    datos: MaquinaCreate,
+    datos: MaquinaAltaBOMCreate,
     service: MaquinaService = Depends(get_maquina_service),
+    usuario: Usuario = Depends(requerir_roles(RolUsuario.ENCARGADO)),
 ):
     return service.crear_con_bom(datos)
 
@@ -74,14 +75,12 @@ def actualizar_maquina(
     maquina_id: int,
     datos: MaquinaUpdate,
     service: MaquinaService = Depends(get_maquina_service),
+    usuario: Usuario = Depends(requerir_roles(RolUsuario.ENCARGADO)),
 ):
     try:
         return service.actualizar(maquina_id, datos)
     except ValueError as error:
-        raise HTTPException(
-            status_code=404,
-            detail=str(error),
-        ) from error
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
 
 @router.patch("/{maquina_id}/activo", response_model=MaquinaRead)
@@ -89,11 +88,9 @@ def cambiar_activo_maquina(
     maquina_id: int,
     datos: MaquinaActivoUpdate,
     service: MaquinaService = Depends(get_maquina_service),
+    usuario: Usuario = Depends(requerir_roles(RolUsuario.ENCARGADO)),
 ):
     try:
         return service.cambiar_activo(maquina_id, datos.activo)
     except ValueError as error:
-        raise HTTPException(
-            status_code=404,
-            detail=str(error),
-        ) from error
+        raise HTTPException(status_code=404, detail=str(error)) from error

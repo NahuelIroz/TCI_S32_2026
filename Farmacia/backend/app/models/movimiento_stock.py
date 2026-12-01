@@ -134,13 +134,17 @@ class ConsumoStockCreate(SQLModel):
 
     motivo: str = Field(min_length=1, max_length=300)
 
-    tecnico: str = Field(min_length=1, max_length=200)
+    tecnico: str | None = Field(default=None, max_length=200)
 
 
 class ConsumoStockRead(SQLModel):
     movimiento: MovimientoStockRead
     stock_anterior: int
     stock_actual: int
+    stock_reservado: int = 0
+    stock_disponible_libre: int = 0
+    alerta_umbral_emitida: bool = False
+    notificacion_umbral_id: int | None = None
 
 
 class RecepcionCompraCreate(IngresoStockCreate):

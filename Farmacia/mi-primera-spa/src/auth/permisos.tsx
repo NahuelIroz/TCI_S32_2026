@@ -356,8 +356,8 @@ export function getAccionesParaRol(rol: RolUsuario): AccionPerfil[] {
     {
       id: "notificaciones-compras",
       permiso: "compras.notificaciones",
-      titulo: "Aprobar compras y pedidos de repuestos.",
-      descripcion: "Autorizar compras de repuestos, evaluar presupuesto y cotizaciones",
+      titulo: "Consultar compras y pedidos de repuestos.",
+      descripcion: "Seguimiento ejecutivo de compras, presupuestos y estado de pedidos (solo consulta)",
       icono: "cart-check",
       color: "green",
     },

@@ -3,42 +3,61 @@ from datetime import datetime
 from fastapi import HTTPException
 from sqlmodel import Session, select
 
-from app.models.repuesto import Repuesto
+from app.models.notificacion import TipoNotificacion
 from app.models.pedido_compra import (
-    PedidoCompra,
-    PedidoCompraCreate,
-    PedidoCompraRead,
-    PedidoCompraEstadoUpdate,
     EstadoPedido,
-    PrioridadPedido,
+    PedidoCompra,
     PedidoCompraCotizacionUpdate,
+    PedidoCompraCreate,
+    PedidoCompraEstadoUpdate,
+    PedidoCompraRead,
+    PrioridadPedido,
+    normalizar_urgencia,
 )
-from app.repositories.pedido_compra_repository import (
-    PedidoCompraRepository,
-)
+from app.models.repuesto import Repuesto
+from app.models.usuario import Usuario
+from app.repositories.pedido_compra_repository import PedidoCompraRepository
+from app.services.notificacion_service import NotificacionService
+
+
+TRANSICIONES_COMPRA = {
+    EstadoPedido.PENDIENTE: {
+        EstadoPedido.COTIZACION,
+        EstadoPedido.RECHAZADO,
+    },
+    EstadoPedido.COTIZACION: {
+        EstadoPedido.APROBADO,
+        EstadoPedido.RECHAZADO,
+    },
+    EstadoPedido.APROBADO: {
+        EstadoPedido.RECIBIDO,
+    },
+    EstadoPedido.RECHAZADO: set(),
+    EstadoPedido.RECIBIDO: set(),
+}
 
 
 class PedidoCompraService:
 
     def __init__(self):
         self.repository = PedidoCompraRepository()
+        self.notificaciones = NotificacionService()
 
     def convertir_a_read(
         self,
         session: Session,
-        pedido: PedidoCompra
+        pedido: PedidoCompra,
     ) -> PedidoCompraRead:
-
         repuesto = session.get(Repuesto, pedido.repuesto_id)
-
         if repuesto is None:
             raise HTTPException(
                 status_code=404,
-                detail="El repuesto asociado no existe"
+                detail="El repuesto asociado no existe",
             )
 
         fecha = pedido.fecha
         anio = fecha.year if isinstance(fecha, datetime) else 2026
+        prioridad_canonica = normalizar_urgencia(pedido.prioridad)
 
         return PedidoCompraRead(
             id=pedido.id,
@@ -48,7 +67,7 @@ class PedidoCompraService:
             repuesto_nombre=repuesto.nombre,
             unidad=repuesto.unidad,
             cantidad=pedido.cantidad,
-            prioridad=pedido.prioridad,
+            prioridad=prioridad_canonica,
             justificacion=pedido.justificacion,
             estado=pedido.estado,
             fecha=pedido.fecha,
@@ -58,58 +77,46 @@ class PedidoCompraService:
             notificacion_leida=pedido.notificacion_leida,
         )
 
-    def listar(
-        self,
-        session: Session
-    ) -> list[PedidoCompraRead]:
-
+    def listar(self, session: Session) -> list[PedidoCompraRead]:
         pedidos = self.repository.listar(session)
-
-        return [
-            self.convertir_a_read(session, pedido)
-            for pedido in pedidos
-        ]
+        return [self.convertir_a_read(session, pedido) for pedido in pedidos]
 
     def obtener_por_id(
         self,
         session: Session,
-        pedido_id: int
+        pedido_id: int,
     ) -> PedidoCompraRead:
-
-        pedido = self.repository.obtener_por_id(
-            session,
-            pedido_id
-        )
-
+        pedido = self.repository.obtener_por_id(session, pedido_id)
         if pedido is None:
             raise HTTPException(
                 status_code=404,
-                detail="Pedido de compra no encontrado"
+                detail="Pedido de compra no encontrado",
             )
-
         return self.convertir_a_read(session, pedido)
 
     def crear(
         self,
         session: Session,
-        datos: PedidoCompraCreate
+        datos: PedidoCompraCreate,
+        usuario: Usuario,
     ) -> PedidoCompraRead:
-
         repuesto = session.get(Repuesto, datos.repuesto_id)
-
         if repuesto is None:
             raise HTTPException(
                 status_code=404,
-                detail="El repuesto solicitado no existe"
+                detail="El repuesto solicitado no existe",
             )
+
+        prioridad_canonica = normalizar_urgencia(datos.prioridad)
+        solicitante_autor = f"{usuario.nombre} ({usuario.rol.value})"
 
         pedido = PedidoCompra(
             repuesto_id=datos.repuesto_id,
             cantidad=datos.cantidad,
-            prioridad=datos.prioridad,
+            prioridad=prioridad_canonica.value,
             justificacion=datos.justificacion.strip(),
             estado=EstadoPedido.PENDIENTE,
-            solicitante=datos.solicitante.strip(),
+            solicitante=solicitante_autor,
             monto_estimado=datos.monto_estimado,
             proveedor=datos.proveedor.strip(),
             notificacion_leida=False,
@@ -117,10 +124,30 @@ class PedidoCompraService:
 
         try:
             self.repository.crear(session, pedido)
+            anio = pedido.fecha.year if isinstance(pedido.fecha, datetime) else 2026
+            codigo_pedido = f"PED-{anio}-{pedido.id:05d}"
+
+            self.notificaciones.emitir_sin_commit(
+                session=session,
+                tipo=TipoNotificacion.SOLICITUD_COMPRA,
+                asunto=f"PEDIDO RN-04 [{prioridad_canonica.value.upper()}]: {codigo_pedido} ({repuesto.nombre})",
+                destinatarios=[
+                    "encargado.manana@planta.farmacia.com",
+                    "encargado.tarde@planta.farmacia.com",
+                    "encargado.noche@planta.farmacia.com",
+                    "gerencia@planta.farmacia.com",
+                ],
+                cuerpo=(
+                    f"{solicitante_autor} solicitó {pedido.cantidad} {repuesto.unidad} "
+                    f"de {repuesto.nombre} ({repuesto.codigo}) con urgencia '{prioridad_canonica.value}'. "
+                    f"Justificación: {pedido.justificacion}"
+                ),
+                repuesto_id=repuesto.id,
+                pedido_compra_id=pedido.id,
+            )
 
             session.commit()
             session.refresh(pedido)
-
         except Exception:
             session.rollback()
             raise
@@ -131,76 +158,48 @@ class PedidoCompraService:
         self,
         session: Session,
         pedido_id: int,
-        datos: PedidoCompraEstadoUpdate
+        datos: PedidoCompraEstadoUpdate,
     ) -> PedidoCompraRead:
-
-        pedido = self.repository.obtener_por_id(
-            session,
-            pedido_id
-        )
-
+        pedido = self.repository.obtener_por_id(session, pedido_id)
         if pedido is None:
             raise HTTPException(
                 status_code=404,
-                detail="Pedido de compra no encontrado"
+                detail="Pedido de compra no encontrado",
             )
 
-        if pedido.estado in (
-            EstadoPedido.RECHAZADO,
-            EstadoPedido.RECIBIDO,
-        ):
+        if pedido.estado in (EstadoPedido.RECHAZADO, EstadoPedido.RECIBIDO):
             raise HTTPException(
                 status_code=409,
-                detail="El pedido está finalizado y no puede modificarse"
+                detail="El pedido está finalizado y no puede modificarse",
             )
 
-        transiciones = {
-            EstadoPedido.PENDIENTE: {
-                EstadoPedido.COTIZACION,
-                EstadoPedido.APROBADO,
-                EstadoPedido.RECHAZADO,
-            },
-            EstadoPedido.COTIZACION: {
-                EstadoPedido.APROBADO,
-                EstadoPedido.RECHAZADO,
-            },
-            EstadoPedido.APROBADO: {
-                EstadoPedido.RECIBIDO,
-            },
-        }
-
-        if datos.estado not in transiciones.get(
-            pedido.estado, set()
-        ):
+        if datos.estado not in TRANSICIONES_COMPRA.get(pedido.estado, set()):
             raise HTTPException(
                 status_code=409,
                 detail=(
                     f"No se permite pasar de '{pedido.estado.value}' "
                     f"a '{datos.estado.value}'"
-                )
+                ),
             )
 
         if datos.estado == EstadoPedido.APROBADO:
-            if (
-                not pedido.proveedor.strip()
-                or pedido.monto_estimado <= 0
-            ):
+            if not pedido.proveedor.strip() or pedido.monto_estimado <= 0:
                 raise HTTPException(
                     status_code=409,
                     detail=(
-                        "No se puede aprobar el pedido sin "
-                        "registrar previamente un proveedor "
-                        "y un monto estimado mayor a cero."
-                    )
+                        "No se puede aprobar el pedido sin registrar previamente "
+                        "un proveedor y un monto estimado mayor a cero."
+                    ),
                 )
 
         pedido.estado = datos.estado
+        if datos.estado in (EstadoPedido.APROBADO, EstadoPedido.RECHAZADO):
+            pedido.notificacion_leida = True
 
         try:
             self.repository.actualizar(session, pedido)
             session.commit()
             session.refresh(pedido)
-
         except Exception:
             session.rollback()
             raise
@@ -211,18 +210,13 @@ class PedidoCompraService:
         self,
         session: Session,
         pedido_id: int,
-        datos: PedidoCompraCotizacionUpdate
+        datos: PedidoCompraCotizacionUpdate,
     ) -> PedidoCompraRead:
-
-        pedido = self.repository.obtener_por_id(
-            session,
-            pedido_id
-        )
-
+        pedido = self.repository.obtener_por_id(session, pedido_id)
         if pedido is None:
             raise HTTPException(
                 status_code=404,
-                detail="Pedido de compra no encontrado"
+                detail="Pedido de compra no encontrado",
             )
 
         if pedido.estado != EstadoPedido.COTIZACION:
@@ -231,7 +225,7 @@ class PedidoCompraService:
                 detail=(
                     "Solo se pueden registrar cotizaciones "
                     "en pedidos con estado 'En cotización'"
-                )
+                ),
             )
 
         pedido.proveedor = datos.proveedor.strip()
@@ -241,72 +235,11 @@ class PedidoCompraService:
             self.repository.actualizar(session, pedido)
             session.commit()
             session.refresh(pedido)
-
         except Exception:
             session.rollback()
             raise
 
         return self.convertir_a_read(session, pedido)
-
-    def decision_gerencia(
-        self,
-        session: Session,
-        pedido_id: int,
-        nuevo_estado: EstadoPedido,
-    ) -> PedidoCompraRead:
-        pedido = self.repository.obtener_por_id(session, pedido_id)
-
-        if pedido is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Pedido de compra no encontrado",
-            )
-
-        if pedido.estado == EstadoPedido.RECIBIDO:
-            raise HTTPException(
-                status_code=409,
-                detail="El pedido ya fue recibido en depósito y no puede modificarse",
-            )
-
-        if nuevo_estado not in (EstadoPedido.APROBADO, EstadoPedido.RECHAZADO):
-            raise HTTPException(
-                status_code=422,
-                detail="La decisión de Gerencia debe ser 'Aprobado' o 'Rechazado'",
-            )
-
-        pedido.estado = nuevo_estado
-        pedido.notificacion_leida = True
-
-        try:
-            self.repository.actualizar(session, pedido)
-            session.commit()
-            session.refresh(pedido)
-        except Exception:
-            session.rollback()
-            raise
-
-        return self.convertir_a_read(session, pedido)
-
-    def aprobar_todos_pendientes(
-        self,
-        session: Session,
-    ) -> list[PedidoCompraRead]:
-        pendientes = self.repository.listar_por_estados(
-            session,
-            [EstadoPedido.PENDIENTE, EstadoPedido.COTIZACION],
-        )
-
-        try:
-            for pedido in pendientes:
-                pedido.estado = EstadoPedido.APROBADO
-                pedido.notificacion_leida = True
-                self.repository.actualizar(session, pedido)
-            session.commit()
-        except Exception:
-            session.rollback()
-            raise
-
-        return self.listar(session)
 
     def marcar_notificacion_leida(
         self,
@@ -315,7 +248,6 @@ class PedidoCompraService:
         leida: bool = True,
     ) -> PedidoCompraRead:
         pedido = self.repository.obtener_por_id(session, pedido_id)
-
         if pedido is None:
             raise HTTPException(
                 status_code=404,
@@ -334,32 +266,15 @@ class PedidoCompraService:
 
         return self.convertir_a_read(session, pedido)
 
-    def marcar_todas_notificaciones_leidas(
-        self,
-        session: Session,
-    ) -> list[PedidoCompraRead]:
-        no_leidos = self.repository.listar_no_leidos(session)
-
-        try:
-            for pedido in no_leidos:
-                pedido.notificacion_leida = True
-                self.repository.actualizar(session, pedido)
-            session.commit()
-        except Exception:
-            session.rollback()
-            raise
-
-        return self.listar(session)
-
 
 PEDIDOS_SEMILLA = [
     {
         "repuesto_codigo": "SKU-COR-900",
         "cantidad": 5,
-        "prioridad": PrioridadPedido.URGENTE,
+        "prioridad": PrioridadPedido.URGENTE.value,
         "justificacion": "Stock agotado (0 unid.), requerida para compresores principales.",
         "estado": EstadoPedido.PENDIENTE,
-        "solicitante": "Carlos Gómez (Mantenimiento)",
+        "solicitante": "Carlos Mantenimiento (MANTENIMIENTO)",
         "monto_estimado": 45000.0,
         "proveedor": "Transmisiones Industriales S.A.",
         "notificacion_leida": False,
@@ -367,10 +282,10 @@ PEDIDOS_SEMILLA = [
     {
         "repuesto_codigo": "SKU-VLV-420",
         "cantidad": 10,
-        "prioridad": PrioridadPedido.MEDIA,
+        "prioridad": PrioridadPedido.NORMAL.value,
         "justificacion": "Stock crítico (2 unid. restantes sobre mínimo de 5).",
         "estado": EstadoPedido.COTIZACION,
-        "solicitante": "Carlos Gómez (Mantenimiento)",
+        "solicitante": "Carlos Mantenimiento (MANTENIMIENTO)",
         "monto_estimado": 185000.0,
         "proveedor": "Festo Neumática Argentina",
         "notificacion_leida": False,
@@ -378,10 +293,10 @@ PEDIDOS_SEMILLA = [
     {
         "repuesto_codigo": "SKU-6204-2R",
         "cantidad": 20,
-        "prioridad": PrioridadPedido.MEDIA,
+        "prioridad": PrioridadPedido.NORMAL.value,
         "justificacion": "Reposición periódica para mantenimiento preventivo anual.",
         "estado": EstadoPedido.APROBADO,
-        "solicitante": "Ing. Martín Bianchi (Encargado)",
+        "solicitante": "Marta Encargada (ENCARGADO)",
         "monto_estimado": 120000.0,
         "proveedor": "Rodamientos del Plata SRL",
         "notificacion_leida": True,
@@ -389,10 +304,10 @@ PEDIDOS_SEMILLA = [
     {
         "repuesto_codigo": "SKU-FLT-880",
         "cantidad": 8,
-        "prioridad": PrioridadPedido.BAJA,
+        "prioridad": PrioridadPedido.NORMAL.value,
         "justificacion": "Reposición de stock para segundo semestre.",
         "estado": EstadoPedido.RECIBIDO,
-        "solicitante": "Ing. Martín Bianchi (Encargado)",
+        "solicitante": "Marta Encargada (ENCARGADO)",
         "monto_estimado": 96000.0,
         "proveedor": "Aire Comprimido Tech",
         "notificacion_leida": True,

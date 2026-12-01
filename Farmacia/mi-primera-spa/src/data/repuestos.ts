@@ -9,6 +9,8 @@ export interface Repuesto {
   codigo: string;
   nombre: string;
   disponible: number;
+  reservado?: number;
+  disponible_libre?: number;
   minimo: number;
   unidad: string;
   estado: EstadoStock;

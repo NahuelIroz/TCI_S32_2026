@@ -1,4 +1,3 @@
-
 from sqlmodel import SQLModel, Field
 
 
@@ -24,6 +23,8 @@ class RepuestoRead(SQLModel):
     codigo: str
     nombre: str
     disponible: int
+    reservado: int = 0
+    disponible_libre: int = 0
     minimo: int
     unidad: str
     ubicacion: str
@@ -45,3 +46,38 @@ class RepuestoUpdate(SQLModel):
     minimo: int | None = Field(default=None, ge=0)
     unidad: str | None = Field(default=None, min_length=1, max_length=30)
     ubicacion: str | None = Field(default=None, max_length=200)
+
+
+class PedidoActivoResumen(SQLModel):
+    id: int
+    codigo_pedido: str
+    cantidad: int
+    unidad: str
+    estado: str
+    prioridad: str
+
+
+class NecesidadReposicionItem(SQLModel):
+    id: int
+    codigo: str
+    nombre: str
+    disponible: int
+    reservado: int
+    disponible_libre: int
+    minimo: int
+    deficit: int
+    reposicion_sugerida: int
+    unidad: str
+    ubicacion: str
+    estado: str
+    critico: bool
+    pedido_activo: PedidoActivoResumen | None = None
+
+
+class NecesidadesReposicionRead(SQLModel):
+    total_repuestos: int
+    total_criticos: int
+    pedidos_en_tramite: int
+    nivel_cobertura: int
+    criticos: list[NecesidadReposicionItem]
+    normales: list[NecesidadReposicionItem]

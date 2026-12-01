@@ -56,10 +56,23 @@ class MaquinaRead(MaquinaBase):
     activo: bool
 
 
+class RepuestoBOMCreate(SQLModel):
+    codigo: str = Field(min_length=1, max_length=50)
+    nombre: str = Field(min_length=1, max_length=200)
+    minimo: int = Field(default=1, ge=0)
+    unidad: str = Field(default="unid.", min_length=1, max_length=30)
+    ubicacion: str = Field(default="Sin ubicación", max_length=200)
+
+
+class MaquinaAltaBOMCreate(MaquinaCreate):
+    repuestos_bom: list[RepuestoBOMCreate] | None = None
+
+
 class RepuestoBOMRead(SQLModel):
     id: int
     codigo: str
     nombre: str
+    disponible: int = 0
     minimo_sugerido: int
     unidad: str
     ubicacion_sugerida: str
