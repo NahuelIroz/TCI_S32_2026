@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
@@ -21,18 +20,10 @@ type Prioridad = CrearIncidenciaDTO["prioridad"];
 
 function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
 
-  // ============================
-  // ESTADOS - MÁQUINAS
-  // ============================
-
   const [maquina, setMaquina] = useState("");
   const [maquinas, setMaquinas] = useState<MaquinaAPI[]>([]);
   const [cargandoMaquinas, setCargandoMaquinas] = useState(true);
   const [errorMaquinas, setErrorMaquinas] = useState("");
-
-  // ============================
-  // ESTADOS - FORMULARIO
-  // ============================
 
   const [descripcion, setDescripcion] = useState("");
   const [turno, setTurno] = useState<Turno>("Mañana");
@@ -45,11 +36,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
   const [mensajeExito, setMensajeExito] = useState("");
 
   const [previews, setPreviews] = useState<string[]>([]);
-
-
-  // ============================
-  // CARGAR MÁQUINAS DESDE FASTAPI
-  // ============================
 
   useEffect(() => {
     let activo = true;
@@ -65,7 +51,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
 
         setMaquinas(datos);
 
-        // Seleccionamos la primera máquina disponible
         if (datos.length > 0) {
           setMaquina(datos[0].codigo);
         } else {
@@ -95,11 +80,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
     };
   }, []);
 
-
-  // ============================
-  // PREVISUALIZACIÓN DE FOTOS
-  // ============================
-
   useEffect(() => {
     const urls = fotos.map((foto) =>
       URL.createObjectURL(foto)
@@ -111,11 +91,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [fotos]);
-
-
-  // ============================
-  // AGREGAR FOTOS
-  // ============================
 
   const agregarFotos = (
     event: ChangeEvent<HTMLInputElement>
@@ -132,11 +107,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
     }
   };
 
-
-  // ============================
-  // ENVIAR INCIDENCIA A FASTAPI
-  // ============================
-
   const enviarIncidencia = async (event: FormEvent) => {
     event.preventDefault();
 
@@ -145,7 +115,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
     setError("");
     setMensajeExito("");
 
-    // Validar máquina
     if (
       !maquina ||
       !maquinas.some((item) => item.codigo === maquina)
@@ -154,7 +123,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
       return;
     }
 
-    // Validar descripción
     if (!descripcion.trim()) {
       setError(
         "Por favor detallá la falla observada."
@@ -170,11 +138,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
     try {
       const datos: CrearIncidenciaDTO = {
         maquina_codigo: maquina,
-
-        // Usuario de prueba.
-        // Se reemplazará al implementar JWT.
-        usuario_id: 1,
-
         descripcion: descripcion.trim(),
         turno,
         prioridad,
@@ -193,7 +156,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
 
       setMensajeExito(`Incidencia ${incidenciaCreada.codigo} registrada correctamente.`);
 
-      // Limpiar formulario
       setDescripcion("");
       setFotos([]);
       setPrioridad("MEDIA");
@@ -202,7 +164,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
         `✓ Incidencia ${incidenciaCreada.codigo} registrada correctamente.`
       );
 
-      // Volver a la pantalla anterior
       onBack?.();
 
     } catch (err) {
@@ -217,15 +178,9 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
     }
   };
 
-
-  // ============================
-  // INTERFAZ
-  // ============================
-
   return (
     <div className="incidencia-container">
 
-      {/* ENCABEZADO */}
       <header className="incidencia-header">
 
         <button
@@ -242,15 +197,10 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
 
       </header>
 
-
       <form
         className="incidencia-form"
         onSubmit={enviarIncidencia}
       >
-
-        {/* ============================
-            MÁQUINA / EQUIPO
-        ============================ */}
 
         <div className="campo">
 
@@ -302,11 +252,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
 
         </div>
 
-
-        {/* ============================
-            TURNO
-        ============================ */}
-
         <div className="campo">
 
           <label htmlFor="turno">
@@ -327,11 +272,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
           </select>
 
         </div>
-
-
-        {/* ============================
-            PRIORIDAD
-        ============================ */}
 
         <div className="campo">
 
@@ -355,11 +295,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
 
         </div>
 
-
-        {/* ============================
-            DESCRIPCIÓN
-        ============================ */}
-
         <div className="campo">
 
           <label htmlFor="descripcion">
@@ -378,11 +313,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
           />
 
         </div>
-
-
-        {/* ============================
-            FOTOGRAFÍAS
-        ============================ */}
 
         <div className="campo">
 
@@ -445,11 +375,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
 
         </div>
 
-
-        {/* ============================
-            MENSAJES
-        ============================ */}
-
         {error && (
           <p
             role="alert"
@@ -467,11 +392,6 @@ function ReporteIncidencia({ onBack }: ReporteIncidenciaProps) {
             {mensajeExito}
           </p>
         )}
-
-
-        {/* ============================
-            BOTÓN ENVIAR
-        ============================ */}
 
         <button
           type="submit"

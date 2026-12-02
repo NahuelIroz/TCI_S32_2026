@@ -1,9 +1,6 @@
-"""Repositorio para búsqueda y resolución de códigos escaneados."""
-
 from sqlmodel import Session, select
 from app.models.repuesto import Repuesto
 from app.models.maquina import Maquina
-
 
 class ScannerRepository:
 

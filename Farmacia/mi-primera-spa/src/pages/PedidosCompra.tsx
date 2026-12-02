@@ -14,7 +14,6 @@ import {
   type PrioridadPedido,
 } from "../services/pedidosCompraService";
 
-import { servicioNotificaciones } from "../services/notificacionesService";
 import "./styles.css";
 
 interface PedidosCompraProps {
@@ -22,11 +21,10 @@ interface PedidosCompraProps {
   repuestoInicial?: Repuesto;
 }
 
-const SOLICITANTE_ACTUAL = "Carlos Gómez (Mantenimiento)";
-
 function calcularCantidadSugerida(repuesto: Repuesto): number {
+  const libre = repuesto.disponible_libre ?? repuesto.disponible;
   return Math.max(
-    repuesto.minimo * 2 - repuesto.disponible,
+    repuesto.minimo * 2 - libre,
     5
   );
 }
@@ -34,13 +32,19 @@ function calcularCantidadSugerida(repuesto: Repuesto): number {
 function calcularPrioridadSugerida(
   repuesto: Repuesto
 ): PrioridadPedido {
-  return repuesto.disponible === 0 ? "Urgente" : "Media";
+  const libre = repuesto.disponible_libre ?? repuesto.disponible;
+  return libre === 0 ? "urgente" : "normal";
+}
+
+function etiquetaPrioridad(prioridad: PrioridadPedido): string {
+  return prioridad === "urgente" ? "Urgente" : "Normal";
 }
 
 function generarJustificacion(repuesto: Repuesto): string {
+  const libre = repuesto.disponible_libre ?? repuesto.disponible;
   return (
-    `Faltante detectado (RN-03): stock actual de ` +
-    `${repuesto.disponible} ${repuesto.unidad} ` +
+    `Faltante detectado (RN-03): stock disponible de ` +
+    `${libre} ${repuesto.unidad} ` +
     `(mínimo de seguridad: ${repuesto.minimo} ${repuesto.unidad}).`
   );
 }
@@ -79,7 +83,7 @@ export default function PedidosCompra({
   const [prioridad, setPrioridad] = useState<PrioridadPedido>(
     repuestoInicial
       ? calcularPrioridadSugerida(repuestoInicial)
-      : "Media"
+      : "normal"
   );
 
   const [justificacion, setJustificacion] = useState<string>(
@@ -202,14 +206,10 @@ export default function PedidosCompra({
         cantidad,
         prioridad,
         justificacion: justificacion.trim(),
-        solicitante: SOLICITANTE_ACTUAL,
-
-        // Estos datos se completarán durante la cotización.
         monto_estimado: 0,
         proveedor: "",
       });
 
-      // El pedido ya quedó confirmado en PostgreSQL.
       setPedidos((anteriores) => [
         nuevoPedido,
         ...anteriores.filter((p) => p.id !== nuevoPedido.id),
@@ -217,36 +217,10 @@ export default function PedidosCompra({
 
       setMensajeExito(
         `✓ Pedido ${nuevoPedido.codigo_pedido} generado ` +
-        `exitosamente con prioridad "${nuevoPedido.prioridad}". ` +
-        `Estado: ${nuevoPedido.estado}.`
+        `exitosamente con urgencia "${etiquetaPrioridad(nuevoPedido.prioridad)}". ` +
+        `Estado: ${nuevoPedido.estado}. Se emitió el aviso en el buzón.`
       );
 
-      // Conservamos el sistema de notificaciones existente.
-      // Una falla de notificación no debe invalidar el pedido.
-      try {
-        servicioNotificaciones.enviarNotificacion(
-          "solicitud_compra",
-          `🚨 PEDIDO RN-04 [${prioridad.toUpperCase()}]: ` +
-          `Compra solicitada para ${repuestoActual.nombre}`,
-          [
-            "encargado.manana@planta.farmacia.com",
-            "encargado.tarde@planta.farmacia.com",
-            "encargado.noche@planta.farmacia.com",
-            "gerencia@planta.farmacia.com",
-          ],
-          `Se generó ${nuevoPedido.codigo_pedido} para ` +
-          `${cantidad} ${repuestoActual.unidad} de ` +
-          `${repuestoActual.nombre}, con prioridad ${prioridad}. ` +
-          `Justificación: ${justificacion.trim()}`
-        );
-      } catch (errorNotificacion) {
-        console.warn(
-          "El pedido se guardó, pero falló la notificación:",
-          errorNotificacion
-        );
-      }
-
-      // Actualizamos el listado desde PostgreSQL.
       try {
         const pedidosActualizados = await obtenerPedidosCompra();
         setPedidos(pedidosActualizados);
@@ -430,20 +404,17 @@ export default function PedidosCompra({
                 setPrioridad(e.target.value as PrioridadPedido)
               }
             >
-              <option value="Urgente">
+              <option value="urgente">
                 🚨 Urgente (Máquina detenida o riesgo inminente de parada)
               </option>
-              <option value="Media">
-                ⚠️ Normal / Media (Stock bajo próximo a quebrar)
-              </option>
-              <option value="Baja">
-                🟢 Baja (Reposición programada estándar)
+              <option value="normal">
+                ⚠️ Normal (Reposición estándar o stock bajo)
               </option>
             </select>
 
             <small className="campo-ayuda">
-              La solicitud quedará pendiente de aprobación.
-              Se generará una notificación mediante el sistema actual.
+              La solicitud quedará pendiente de aprobación con tu usuario autenticado
+              y emitirá el aviso en el backend.
             </small>
           </div>
 
@@ -506,14 +477,12 @@ export default function PedidosCompra({
                   <div className="pedido-badges">
                     <span
                       className={`badge-prioridad ${
-                        p.prioridad === "Urgente"
+                        p.prioridad === "urgente"
                           ? "badge-urgente"
-                          : p.prioridad === "Media"
-                          ? "badge-media"
-                          : "badge-baja"
+                          : "badge-media"
                       }`}
                     >
-                      {p.prioridad}
+                      {etiquetaPrioridad(p.prioridad)}
                     </span>
 
                     <span className="badge-estado-pedido badge-cotizacion">

@@ -24,7 +24,6 @@ export function Login() {
     try {
       setErrorMensaje("");
 
-      // Petición real al backend FastAPI
       const respuesta = await apiPost<{
         access_token: string;
         token_type: string;
@@ -39,10 +38,8 @@ export function Login() {
         { username: u, password: p }
       );
 
-      // 1. Guardar el token JWT en localStorage
       localStorage.setItem("token", respuesta.access_token);
 
-      // 2. Cargar el perfil correspondiente según el rol del backend
       const rolKey = respuesta.usuario.rol.toLowerCase() as keyof typeof PERFILES;
       const basePerfil = PERFILES[rolKey] ?? PERFILES.operario;
       setPerfilActivo({

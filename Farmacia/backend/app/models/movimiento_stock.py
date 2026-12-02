@@ -101,12 +101,15 @@ class MovimientoStockRead(SQLModel):
     motivo: str
     fecha: datetime
     incidencia_id: int | None = None
-    remito: str | None
-    ubicacion: str | None
-    proveedor: str | None
-    tecnico_delegado: str | None
-    observaciones: str | None
+    remito: str | None = None
+    ubicacion: str | None = None
+    proveedor: str | None = None
+    tecnico_delegado: str | None = None
+    observaciones: str | None = None
     pedido_compra_id: int | None = None
+    maquina: str | None = None
+    orden_trabajo: str | None = None
+    tecnico: str | None = None
 
 
 class IngresoStockRead(SQLModel):

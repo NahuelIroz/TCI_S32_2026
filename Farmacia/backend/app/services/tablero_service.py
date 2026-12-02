@@ -1,8 +1,5 @@
-"""Capa de lógica de negocio para el Tablero de Seguimiento (Gerencia)."""
-
 from app.models.tablero import IncidenciaTablero, ResumenMaquinas, TableroResumen
 from app.repositories.tablero_repository import TableroRepository
-
 
 class TableroService:
 

@@ -1,11 +1,9 @@
-
 import type { RolUsuario } from "./permisos";
 
 import type {
   EstadoIncidenciaAPI,
 } from "../services/incidenciasService";
 
-// Define qué roles pueden realizar cada transición
 interface ReglaTransicion {
   desde: EstadoIncidenciaAPI;
   hacia: EstadoIncidenciaAPI;

@@ -4,7 +4,6 @@ export type RolUsuario =
   | "ENCARGADO"
   | "GERENCIA";
 
-
 export type Permiso =
   | "incidencias.crear"
   | "maquinas.escanear"
@@ -69,7 +68,6 @@ export const permisosPorRol: Record<RolUsuario, Permiso[]> = {
     "compras.notificaciones",
   ],
 };
-
 
 export function tienePermiso(
   rol: RolUsuario,
@@ -319,7 +317,6 @@ export function getAccionesParaRol(rol: RolUsuario): AccionPerfil[] {
     ];
   }
 
-  // GERENCIA
   return [
     {
       id: "tableros-seguimiento",

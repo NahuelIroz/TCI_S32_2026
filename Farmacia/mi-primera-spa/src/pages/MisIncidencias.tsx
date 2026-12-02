@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import IncidenciaCard from "../components/IncidenciaCard";
@@ -21,7 +20,6 @@ import {
 
 import "./styles.css";
 
-
 interface MisIncidenciasProps {
   onNuevaIncidencia?: () => void;
   onBack?: () => void;
@@ -29,11 +27,6 @@ interface MisIncidenciasProps {
 }
 
 type Filtro = "Todas" | EstadoIncidencia;
-
-
-// ============================
-// TRADUCCIÓN DE ESTADOS
-// ============================
 
 const estadosFrontend: Record<
   EstadoIncidenciaAPI,
@@ -47,17 +40,11 @@ const estadosFrontend: Record<
   RECHAZADA: "Rechazada",
 };
 
-
-// ============================
-// ADAPTAR INCIDENCIA
-// ============================
-
 function adaptarIncidencia(
   incidencia: IncidenciaAPI,
   maquinas: MaquinaAPI[]
 ): Incidencia {
 
-  // Buscar la máquina correspondiente a la incidencia
   const maquina = maquinas.find(
     (item) => item.id === incidencia.maquina_id
   );
@@ -66,10 +53,8 @@ function adaptarIncidencia(
     id: incidencia.id,
     codigo: incidencia.codigo,
 
-    // Nombre real obtenido desde PostgreSQL
     maquina: maquina?.nombre ?? `Máquina #${incidencia.maquina_id}`,
 
-    // Código real obtenido desde PostgreSQL
     codigoMaquina: maquina?.codigo ?? `ID ${incidencia.maquina_id}`,
 
     descripcion: incidencia.descripcion,
@@ -82,28 +67,17 @@ function adaptarIncidencia(
 
     turno: incidencia.turno,
 
-    // Todavía no tenemos asignación de técnicos
     tecnico: "Sin asignar",
 
-    // Todavía no implementamos adjuntos en el backend
     adjuntos: 0,
   };
 }
-
-
-// ============================
-// COMPONENTE PRINCIPAL
-// ============================
 
 function MisIncidencias({
   onNuevaIncidencia,
   onBack,
   onVerDetalle,
 }: MisIncidenciasProps) {
-
-  // ============================
-  // ESTADOS
-  // ============================
 
   const [incidencias, setIncidencias] = useState<Incidencia[]>([]);
 
@@ -113,11 +87,6 @@ function MisIncidencias({
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("Todas");
 
-
-  // ============================
-  // CARGAR DATOS DESDE FASTAPI
-  // ============================
-
   useEffect(() => {
     let activo = true;
 
@@ -126,7 +95,6 @@ function MisIncidencias({
         setCargando(true);
         setError(null);
 
-        // Consultamos incidencias y máquinas en paralelo
         const [datosIncidencias, datosMaquinas] = await Promise.all([
           obtenerIncidencias(),
           obtenerMaquinas(),
@@ -134,7 +102,6 @@ function MisIncidencias({
 
         if (!activo) return;
 
-        // Relacionamos cada incidencia con su máquina
         const incidenciasAdaptadas = datosIncidencias.map(
           (incidencia) =>
             adaptarIncidencia(incidencia, datosMaquinas)
@@ -165,11 +132,6 @@ function MisIncidencias({
     };
   }, []);
 
-
-  // ============================
-  // FILTROS DISPONIBLES
-  // ============================
-
   const filtros: Filtro[] = [
     "Todas",
     "Reportada",
@@ -179,11 +141,6 @@ function MisIncidencias({
     "Cerrada",
     "Rechazada",
   ];
-
-
-  // ============================
-  // FILTRAR INCIDENCIAS
-  // ============================
 
   const incidenciasFiltradas = incidencias.filter((inc) => {
 
@@ -201,15 +158,9 @@ function MisIncidencias({
     return coincideEstado && coincideBusqueda;
   });
 
-
-  // ============================
-  // INTERFAZ
-  // ============================
-
   return (
     <div className="incidencia-container mis-incidencias">
 
-      {/* ENCABEZADO */}
       <header className="incidencia-header">
 
         <button
@@ -225,12 +176,7 @@ function MisIncidencias({
 
       </header>
 
-
       <main className="incidencia-form mis-contenido">
-
-        {/* ============================
-            BUSCADOR
-        ============================ */}
 
         <div className="campo mis-buscador">
 
@@ -247,11 +193,6 @@ function MisIncidencias({
           />
 
         </div>
-
-
-        {/* ============================
-            FILTROS POR ESTADO
-        ============================ */}
 
         <div
           className="mis-filtros"
@@ -286,11 +227,6 @@ function MisIncidencias({
 
         </div>
 
-
-        {/* ============================
-            INFORMACIÓN DE CONEXIÓN
-        ============================ */}
-
         <div className="mis-sincronizacion">
 
           {cargando ? (
@@ -308,11 +244,6 @@ function MisIncidencias({
           )}
 
         </div>
-
-
-        {/* ============================
-            LISTADO DE INCIDENCIAS
-        ============================ */}
 
         <section className="mis-listado">
 
@@ -352,11 +283,6 @@ function MisIncidencias({
 
         </section>
 
-
-        {/* ============================
-            NUEVA INCIDENCIA
-        ============================ */}
-
         <button
           type="button"
           className="details-button"
@@ -372,5 +298,4 @@ function MisIncidencias({
 }
 
 export default MisIncidencias;
-
 

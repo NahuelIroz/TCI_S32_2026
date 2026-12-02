@@ -1,9 +1,3 @@
-/**
- * RN-06 — Trazabilidad.
- * De cada repuesto se reconstruye su historia interna:
- * pedido de compra → recepción (RN-08) → uso.
- */
-
 export type TipoHitoTrazabilidad = "compra" | "recepcion" | "uso" | "reserva";
 
 export interface HitoTrazabilidad {
@@ -23,7 +17,6 @@ export interface HitoTrazabilidad {
 }
 
 export const trazabilidadInicial: HitoTrazabilidad[] = [
-  // Ciclo SKU-6204-2R (Rodamiento SKF)
   {
     id: "TRZ-001",
     repuestoCodigo: "SKU-6204-2R",
@@ -80,7 +73,6 @@ export const trazabilidadInicial: HitoTrazabilidad[] = [
     maquina: "Blistera Automática #04",
   },
 
-  // Ciclo SKU-FLT-880 (Filtro Atlas Copco)
   {
     id: "TRZ-005",
     repuestoCodigo: "SKU-FLT-880",
