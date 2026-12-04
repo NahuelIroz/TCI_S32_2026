@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import { Html5Qrcode } from "html5-qrcode";
-import type { Repuesto } from "../data/repuestos";
-import { obtenerRepuestoPorCodigo } from "../services/repuestosService";
+import {
+  resolverCodigoScanner,
+  type ScannerResultadoAPI,
+} from "../services/scannerService";
 import "./styles.css";
 
 interface EscanearQRProps {
@@ -11,7 +14,7 @@ interface EscanearQRProps {
 const CODIGOS_EJEMPLO = [
   "SKU-6204-2R",
   "SKU-VLV-420",
-  "SKU-FLT-880",
+  "MAQ-001",
   "SKU-INEXISTENTE",
 ];
 
@@ -20,9 +23,11 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
   const [escaneando, setEscaneando] = useState(false);
   const [resultado, setResultado] = useState("");
   const [error, setError] = useState("");
-  const [repuestoEncontrado, setRepuestoEncontrado] =
-    useState<Repuesto | null>(null);
-  const [cargandoRepuesto, setCargandoRepuesto] = useState(false);
+  const [consulta, setConsulta] = useState<ScannerResultadoAPI | null>(null);
+  const [cargandoConsulta, setCargandoConsulta] = useState(false);
+
+  const esContextoSeguro =
+    typeof window === "undefined" ? true : window.isSecureContext;
 
   useEffect(() => {
     if (!escaneando) return;
@@ -32,6 +37,14 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
     let iniciando = false;
 
     async function iniciarEscaner() {
+      if (!esContextoSeguro || !navigator.mediaDevices?.getUserMedia) {
+        setError(
+          "La cámara en vivo requiere contexto seguro (HTTPS o localhost). Usá 'Escanear desde foto' en móvil HTTP o iniciá la app con HTTPS."
+        );
+        setEscaneando(false);
+        return;
+      }
+
       try {
         scanner = new Html5Qrcode("lector-qr");
         scannerRef.current = scanner;
@@ -59,9 +72,7 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
             setError("");
             setEscaneando(false);
           },
-          () => {
-            // Se ejecuta mientras busca un código.
-          }
+          () => {}
         );
 
         iniciando = false;
@@ -74,14 +85,14 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
         iniciando = false;
         if (!cancelado) {
           setError(
-            "No se pudo acceder a la cámara. Revisá los permisos del navegador o probá con los botones de prueba."
+            "No se pudo acceder a la cámara. Revisá los permisos del navegador, usá 'Escanear desde foto' o probá con los códigos de ejemplo."
           );
           setEscaneando(false);
         }
       }
     }
 
-    iniciarEscaner();
+    void iniciarEscaner();
 
     return () => {
       cancelado = true;
@@ -106,18 +117,37 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
 
       void detener();
     };
-  }, [escaneando]);
+  }, [escaneando, esContextoSeguro]);
 
   function limpiarResultado() {
     setResultado("");
     setError("");
-    setRepuestoEncontrado(null);
+    setConsulta(null);
   }
 
-  // Consultar a la API de FastAPI cuando se detecta un código QR
+  async function manejarFotoQR(e: ChangeEvent<HTMLInputElement>) {
+    const archivo = e.target.files?.[0];
+    e.target.value = "";
+    if (!archivo) return;
+
+    limpiarResultado();
+    setEscaneando(false);
+
+    try {
+      const lectorArchivo = new Html5Qrcode("lector-qr-archivo");
+      const textoLeido = await lectorArchivo.scanFile(archivo, false);
+      lectorArchivo.clear();
+      setResultado(textoLeido);
+    } catch {
+      setError(
+        "No se pudo detectar un código QR legible en la imagen seleccionada."
+      );
+    }
+  }
+
   useEffect(() => {
     if (!resultado) {
-      setRepuestoEncontrado(null);
+      setConsulta(null);
       return;
     }
 
@@ -125,16 +155,21 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
 
     async function buscarEnBackend() {
       try {
-        setCargandoRepuesto(true);
-        const repuesto = await obtenerRepuestoPorCodigo(resultado);
+        setCargandoConsulta(true);
+        const respuesta = await resolverCodigoScanner(resultado);
         if (!activo) return;
-        setRepuestoEncontrado(repuesto);
-      } catch {
+        setConsulta(respuesta);
+      } catch (err) {
         if (!activo) return;
-        setRepuestoEncontrado(null);
+        setConsulta(null);
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo consultar el código en el servidor."
+        );
       } finally {
         if (activo) {
-          setCargandoRepuesto(false);
+          setCargandoConsulta(false);
         }
       }
     }
@@ -146,9 +181,11 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
     };
   }, [resultado]);
 
+  const repuestoEncontrado = consulta?.repuesto ?? null;
+  const maquinaEncontrada = consulta?.maquina ?? null;
+
   return (
     <div className="pagina-qr-wrapper">
-      {/* BARRA SUPERIOR CON BOTÓN VOLVER */}
       <header className="qr-topbar">
         {onBack && (
           <button
@@ -167,15 +204,27 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
         <section className="qr-encabezado">
           <h1>Escanear código QR</h1>
           <p>
-            Escaneá el código de un repuesto para identificarlo en el sistema y
-            conocer su disponibilidad.
+            Escaneá el código de un repuesto o máquina para identificarlo en el
+            sistema y conocer su disponibilidad real.
           </p>
         </section>
 
         <section className="qr-tarjeta">
-
           <h2>Ubicá el código QR dentro del recuadro de la cámara.</h2>
-      
+
+          {!esContextoSeguro && (
+            <div className="qr-error" role="status">
+              <span className="qr-error-icon">🔒</span>
+              <p>
+                Estás accediendo por HTTP en red local. Para usar la cámara en
+                vivo desde un teléfono necesitás HTTPS (<code>VITE_HTTPS=true</code>),
+                o podés usar el botón <strong>Escanear desde foto</strong>.
+              </p>
+            </div>
+          )}
+
+          <div id="lector-qr-archivo" style={{ display: "none" }} />
+
           <div className={`qr-visor ${escaneando ? "activo" : ""}`}>
             {escaneando ? (
               <>
@@ -190,23 +239,41 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
               <div className="qr-placeholder">
                 <span className="qr-placeholder-icon">▦</span>
                 <p>La cámara aparecerá acá</p>
-                <small>Presioná "Activar cámara" para comenzar</small>
+                <small>
+                  Presioná "Activar cámara" o "Escanear desde foto" para comenzar
+                </small>
               </div>
             )}
           </div>
 
           <div className="qr-controles">
             {!escaneando && (
-              <button
-                type="button"
-                className="qr-boton qr-boton-principal"
-                onClick={() => {
-                  limpiarResultado();
-                  setEscaneando(true);
-                }}
-              >
-                <span className="qr-btn-icon"></span> Activar cámara
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="qr-boton qr-boton-principal"
+                  onClick={() => {
+                    limpiarResultado();
+                    setEscaneando(true);
+                  }}
+                >
+                  Activar cámara
+                </button>
+
+                <label
+                  className="qr-boton qr-boton-secundario"
+                  style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                >
+                  Escanear desde foto
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={(e) => void manejarFotoQR(e)}
+                    hidden
+                  />
+                </label>
+              </>
             )}
 
             {escaneando && (
@@ -250,7 +317,6 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
             </div>
           )}
 
-          {/* RESULTADO DEL ESCANEO */}
           {resultado && (
             <div className="qr-resultado" aria-live="polite">
               <div className="qr-resultado-header">
@@ -258,9 +324,14 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
                 <h3>¡Código detectado con éxito!</h3>
               </div>
 
-              {cargandoRepuesto ? (
-                <div className="qr-raw-card" style={{ textAlign: "center", padding: "1.5rem" }}>
-                  <p className="qr-raw-titulo">Consultando base de datos en tiempo real...</p>
+              {cargandoConsulta ? (
+                <div
+                  className="qr-raw-card"
+                  style={{ textAlign: "center", padding: "1.5rem" }}
+                >
+                  <p className="qr-raw-titulo">
+                    Consultando base de datos en tiempo real...
+                  </p>
                   <code className="qr-codigo-texto">{resultado}</code>
                 </div>
               ) : repuestoEncontrado ? (
@@ -284,23 +355,63 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
 
                   <div className="qr-repuesto-grid">
                     <div className="qr-repuesto-item">
-                      <span className="qr-item-label">Stock disponible</span>
+                      <span className="qr-item-label">Stock físico</span>
                       <strong className="qr-item-valor valor-stock">
                         {repuestoEncontrado.disponible}{" "}
                         {repuestoEncontrado.unidad}
                       </strong>
                     </div>
                     <div className="qr-repuesto-item">
-                      <span className="qr-item-label">Stock mínimo</span>
+                      <span className="qr-item-label">Disponible libre</span>
                       <strong className="qr-item-valor">
-                        {repuestoEncontrado.minimo}{" "}
+                        {repuestoEncontrado.disponible_libre ??
+                          repuestoEncontrado.disponible}{" "}
                         {repuestoEncontrado.unidad}
+                        {(repuestoEncontrado.reservado ?? 0) > 0
+                          ? ` (${repuestoEncontrado.reservado} res.)`
+                          : ""}
                       </strong>
                     </div>
-                    <div className="qr-repuesto-item" style={{ gridColumn: "span 2" }}>
-                      <span className="qr-item-label">Ubicación en almacén</span>
+                    <div className="qr-repuesto-item">
+                      <span className="qr-item-label">Stock mínimo</span>
+                      <strong className="qr-item-valor">
+                        {repuestoEncontrado.minimo} {repuestoEncontrado.unidad}
+                      </strong>
+                    </div>
+                    <div className="qr-repuesto-item">
+                      <span className="qr-item-label">Ubicación</span>
                       <strong className="qr-item-valor">
                         {repuestoEncontrado.ubicacion}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              ) : maquinaEncontrada ? (
+                <div className="qr-repuesto-card">
+                  <div className="qr-repuesto-top">
+                    <span className="qr-estado-badge disponible">
+                      {maquinaEncontrada.estado}
+                    </span>
+                    <span className="qr-repuesto-sku">
+                      {maquinaEncontrada.codigo}
+                    </span>
+                  </div>
+
+                  <h4 className="qr-repuesto-nombre">
+                    {maquinaEncontrada.nombre}
+                  </h4>
+
+                  <div className="qr-repuesto-grid">
+                    <div className="qr-repuesto-item">
+                      <span className="qr-item-label">Tipo</span>
+                      <strong className="qr-item-valor">
+                        {maquinaEncontrada.tipo}
+                      </strong>
+                    </div>
+                    <div className="qr-repuesto-item">
+                      <span className="qr-item-label">Sector</span>
+                      <strong className="qr-item-valor">
+                        {maquinaEncontrada.sector}
                       </strong>
                     </div>
                   </div>
@@ -310,7 +421,8 @@ export default function EscanearQR({ onBack }: EscanearQRProps) {
                   <p className="qr-raw-titulo">Contenido del QR:</p>
                   <code className="qr-codigo-texto">{resultado}</code>
                   <p className="qr-raw-nota">
-                    No se encontró un repuesto en la base de datos con este código.
+                    {consulta?.mensaje ||
+                      "No se encontró un repuesto o máquina en la base de datos con este código."}
                   </p>
                 </div>
               )}

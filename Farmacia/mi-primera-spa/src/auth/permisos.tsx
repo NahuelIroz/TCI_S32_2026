@@ -4,7 +4,6 @@ export type RolUsuario =
   | "ENCARGADO"
   | "GERENCIA";
 
-
 export type Permiso =
   | "incidencias.crear"
   | "maquinas.escanear"
@@ -69,7 +68,6 @@ export const permisosPorRol: Record<RolUsuario, Permiso[]> = {
     "compras.notificaciones",
   ],
 };
-
 
 export function tienePermiso(
   rol: RolUsuario,
@@ -319,7 +317,6 @@ export function getAccionesParaRol(rol: RolUsuario): AccionPerfil[] {
     ];
   }
 
-  // GERENCIA
   return [
     {
       id: "tableros-seguimiento",
@@ -356,8 +353,8 @@ export function getAccionesParaRol(rol: RolUsuario): AccionPerfil[] {
     {
       id: "notificaciones-compras",
       permiso: "compras.notificaciones",
-      titulo: "Aprobar compras y pedidos de repuestos.",
-      descripcion: "Autorizar compras de repuestos, evaluar presupuesto y cotizaciones",
+      titulo: "Consultar compras y pedidos de repuestos.",
+      descripcion: "Seguimiento ejecutivo de compras, presupuestos y estado de pedidos (solo consulta)",
       icono: "cart-check",
       color: "green",
     },

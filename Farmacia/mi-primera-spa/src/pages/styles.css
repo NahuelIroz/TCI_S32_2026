@@ -26,8 +26,6 @@ body {
     );
 }
 
-/* CONTENEDOR PRINCIPAL */
-
 .scanner-container {
   min-height: 100vh;
 
@@ -40,8 +38,6 @@ body {
   position: relative;
   overflow: hidden;
 }
-
-
 
 .scanner-container::before {
   content: "+";
@@ -90,8 +86,6 @@ body {
   font-size: 42px;
 }
 
-
-
 .scanner-card {
   position: relative;
   z-index: 2;
@@ -114,7 +108,6 @@ body {
 
   animation: aparecer 0.5s ease;
 }
-
 
 .scanner-header {
   height: 65px;
@@ -140,7 +133,6 @@ body {
   font-size: 18px;
   font-weight: 700;
 }
-
 
 .back-button,
 .menu-button {
@@ -171,8 +163,6 @@ body {
 
   transform: translateY(-1px);
 }
-
-
 
 .scanner {
   padding: 20px;
@@ -217,8 +207,6 @@ body {
   pointer-events: none;
 }
 
-
-
 .scan-frame {
   position: absolute;
 
@@ -232,8 +220,6 @@ body {
 
   transform: translate(-50%, -50%);
 }
-
-
 
 .corner {
   position: absolute;
@@ -284,8 +270,6 @@ body {
 
   border-radius: 0 0 8px 0;
 }
-
-/* QR */
 
 .qr-code {
   position: absolute;
@@ -339,8 +323,6 @@ body {
   text-align: center;
 }
 
-
-
 .repuesto-info {
   padding: 25px;
 }
@@ -390,8 +372,6 @@ body {
   color: #e0a329;
 }
 
-
-
 .details-button {
   width: 100%;
   height: 52px;
@@ -431,8 +411,6 @@ body {
   transform: translateY(0);
 }
 
-/* ANIMACIÓN */
-
 @keyframes aparecer {
   from {
     opacity: 0;
@@ -444,7 +422,6 @@ body {
     transform: translateY(0);
   }
 }
-
 
 @media (max-width: 600px) {
 
@@ -476,8 +453,6 @@ body {
     padding: 22px;
   }
 }
-
-
 
 @media (max-width: 380px) {
 
@@ -519,13 +494,11 @@ body {
   }
 }
 
-
 .incidencia-container {
   width: 100%;
   min-height: 100vh;
   background-color: #ffffff;
 }
-
 
 .incidencia-header {
   display: flex;
@@ -550,7 +523,6 @@ body {
   margin-right: 15px;
   cursor: pointer;
 }
-
 
 .incidencia-form {
   display: flex;
@@ -593,7 +565,6 @@ body {
   resize: vertical;
 }
 
-
 .fotos-container {
   display: flex;
   flex-wrap: wrap;
@@ -632,7 +603,6 @@ body {
   cursor: pointer;
 }
 
-
 .boton-enviar {
   width: 100%;
   padding: 14px;
@@ -655,7 +625,6 @@ body {
   background-color: #0369a1;
 }
 
-
 @media (min-width: 600px) {
   .incidencia-container {
     max-width: 430px;
@@ -668,16 +637,6 @@ body {
     overflow: hidden;
   }
 }
-
-
-/* =========================================
-   MIS INCIDENCIAS
-   Reutiliza .incidencia-container, .incidencia-header,
-   .incidencia-form, .campo y .details-button.
-   ========================================= */
-
-/* El contenedor y el encabezado heredan los estilos
-   de ReporteIncidencia. */
 
 .mis-incidencias .campo input[type="search"]:focus {
   outline: none;
@@ -757,12 +716,6 @@ body {
   font-size: 14px;
 }
 
-
-/* =========================================
-   CONSULTAR STOCK
-   ========================================= */
-
-/* Buscador compartido con Mis Incidencias */
 .campo input[type="search"] {
   width: 100%;
   box-sizing: border-box;
@@ -781,7 +734,6 @@ body {
   box-shadow: 0 0 0 2px rgba(32, 163, 106, 0.12);
 }
 
-/* Indicadores de stock */
 .stock-resumen {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -817,24 +769,12 @@ body {
   color: #dc2626;
 }
 
-/* Listado de repuestos */
 .stock-listado {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-
-
-/* ==========================================================================
-   ESTILOS PARA MÓDULOS DE MANTENIMIENTO:
-   - Recepción e ingreso de stock
-   - Consumo y uso en reparaciones
-   - Gestión de compras y reposición
-   - Escáner QR de repuestos
-   ========================================================================== */
-
-/* Encabezados y badges de sección */
 .subpantalla-encabezado {
   margin-bottom: 8px;
 }
@@ -871,7 +811,6 @@ body {
   line-height: 1.4;
 }
 
-/* Alertas y avisos */
 .alerta-exito {
   background: #f0fdf4;
   border: 1px solid #86efac;
@@ -910,7 +849,6 @@ body {
   box-shadow: 0 0 0 2px rgba(32, 163, 106, 0.12);
 }
 
-/* Cajas de resumen de stock */
 .repuesto-info-box {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
@@ -951,7 +889,6 @@ body {
   color: #64748b;
 }
 
-/* Alertas de faltantes críticos */
 .compras-criticos-box {
   background: #fffbeb;
   border: 1px solid #fde68a;
@@ -1019,7 +956,6 @@ body {
   background-color: #6d28d9;
 }
 
-/* Historial de pedidos */
 .historial-pedidos-box {
   margin-top: 16px;
 }
@@ -1084,7 +1020,6 @@ body {
   color: #64748b;
 }
 
-/* Historial de consumos en reparación */
 .historial-usos-seccion {
   padding: 0 20px 24px;
 }
@@ -1132,10 +1067,6 @@ body {
   color: #64748b;
   font-size: 11px;
 }
-
-/* =========================================
-   ESTILOS PARA ESCÁNER QR
-   ========================================= */
 
 .pagina-qr-wrapper {
   min-height: 100vh;
@@ -1795,10 +1726,6 @@ body {
   }
 }
 
-/* =========================================
-   ROLES Y BADGES (ENCARGADO & GERENCIA)
-   ========================================= */
-
 .badge-operar-stock {
   background: rgba(14, 116, 144, 0.18);
   color: #0284c7;
@@ -1833,10 +1760,6 @@ body {
   background: rgba(100, 116, 139, 0.15);
   color: #64748b;
 }
-
-/* =========================================
-   PANTALLAS ENCARGADO & GERENCIA
-   ========================================= */
 
 .gestion-compras-body {
   padding: 16px 20px 40px;
@@ -1910,7 +1833,6 @@ body {
   border: 1px solid #a7f3d0;
 }
 
-/* KPI Grid */
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -1948,14 +1870,12 @@ body {
   color: #94a3b8;
 }
 
-/* Text Colors */
 .text-green { color: #16a34a; }
 .text-blue { color: #0284c7; }
 .text-amber { color: #d97706; }
 .text-red { color: #dc2626; }
 .text-purple { color: #9333ea; }
 
-/* Filtro Tabs */
 .filtro-tabs {
   display: flex;
   gap: 8px;
@@ -1993,7 +1913,6 @@ body {
   color: #ffffff;
 }
 
-/* Lista de Pedidos / Tarjetas */
 .pedidos-lista {
   display: flex;
   flex-direction: column;
@@ -2141,7 +2060,6 @@ body {
   padding: 4px 0;
 }
 
-/* Badges de Estado y Prioridad */
 .badge-prioridad {
   font-size: 11px;
   font-weight: 700;
@@ -2191,7 +2109,6 @@ body {
   border: 1px solid #fecaca;
 }
 
-/* Formulario Delegar Tarea */
 .formulario-delegar-tarea {
   background: #ffffff;
   border: 1px solid #cbd5e1;
@@ -2275,7 +2192,6 @@ body {
   cursor: pointer;
 }
 
-/* Tareas Supervisión */
 .tarea-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -2496,10 +2412,6 @@ body {
   font-size: 12px;
 }
 
-/* =========================================
-   GERENCIA & AUDITORIA
-   ========================================= */
-
 .tablero-bloque {
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -2607,7 +2519,6 @@ body {
   margin-top: 6px;
 }
 
-/* Estado de Máquinas */
 .maquinas-filtros-bar {
   display: flex;
   justify-content: space-between;
@@ -2713,7 +2624,6 @@ body {
   border-top: 1px solid #f1f5f9;
 }
 
-/* Gráfico Histórico de Barras */
 .historico-barras-grid {
   display: flex;
   justify-content: space-between;
@@ -2790,7 +2700,6 @@ body {
   color: #1e293b;
 }
 
-/* Notificaciones */
 .notificacion-no-leida {
   background: #f8fbff;
   border-color: #93c5fd;
@@ -2809,19 +2718,12 @@ body {
   vertical-align: middle;
 }
 
-/* =========================================
-   REGLAS DE NEGOCIO (RN-01 a RN-10)
-   Trazabilidad, Buzón Correo y Accesos
-   ========================================= */
-
-/* Espaciadores utilitarios */
 .ml-xs { margin-left: 6px; }
 .mt-xs { margin-top: 6px; }
 .mt-sm { margin-top: 12px; }
 .mt-md { margin-top: 18px; }
 .mb-md { margin-bottom: 18px; }
 
-/* Topbar Acciones y Buzón */
 .topbar-acciones-derecha {
   display: flex;
   align-items: center;
@@ -2847,7 +2749,6 @@ body {
   background: rgba(255, 255, 255, 0.25);
 }
 
-/* Acceso Rápido a Reglas en Dashboard */
 .reglas-acceso-rapido {
   display: flex;
   gap: 8px;
@@ -2880,7 +2781,6 @@ body {
   border-color: #94a3b8;
 }
 
-/* Timeline de Trazabilidad (RN-06) */
 .trazabilidad-timeline {
   display: flex;
   flex-direction: column;
@@ -2970,7 +2870,6 @@ body {
   border-radius: 6px;
 }
 
-/* Buzón de Correos (RN-09) */
 .correo-destinatarios-box {
   background: #f8fafc;
   padding: 8px 10px;
@@ -3005,7 +2904,6 @@ body {
   line-height: 1.5;
 }
 
-/* Formulario limpio sin doble padding */
 .formulario-sub-limpio {
   padding: 0;
 }
@@ -3017,7 +2915,6 @@ body {
   margin-top: 4px;
 }
 
-/* Checkbox con label destacada */
 .checkbox-label {
   display: flex;
   align-items: center;
@@ -3033,7 +2930,6 @@ body {
   cursor: pointer;
 }
 
-/* Botones adicionales en tarjeta de repuestos */
 .repuesto-acciones-botones {
   display: flex;
   gap: 8px;
@@ -3055,11 +2951,6 @@ body {
 .btn-trazabilidad-mini:hover {
   background: #e2e8f0;
 }
-
-
-/* ============================
-   DETALLE DE INCIDENCIA
-============================ */
 
 .detalle-incidencia {
   display: flex;
@@ -3105,10 +2996,6 @@ body {
   }
 }
 
-/* =========================================
-   DISEÑO RESPONSIVE - TABLET Y ESCRITORIO
-   Conserva los estilos móviles existentes.
-========================================= */
 @media (min-width: 768px) {
   .incidencia-container {
     width: calc(100% - 48px);
@@ -3255,10 +3142,6 @@ body {
   }
 }
 
-/* ==========================================
-   GESTIÓN DE TAREAS - RESPONSIVE
-========================================== */
-
 .tareas-lista {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3291,8 +3174,6 @@ body {
   gap: 10px;
 }
 
-/* Tablet */
-
 @media (min-width: 768px) {
   .tareas-lista {
     gap: 20px;
@@ -3302,8 +3183,6 @@ body {
     padding: 20px;
   }
 }
-
-/* Escritorio */
 
 @media (min-width: 1200px) {
   .tareas-lista {

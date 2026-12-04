@@ -1,17 +1,15 @@
-
-"""Endpoints HTTP para Incidencias."""
-
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.dependencies import get_incidencia_service
+from app.dependencies import get_incidencia_service, requerir_roles
 from app.models.incidencia import (
+    EstadoIncidencia,
     IncidenciaCreate,
-    IncidenciaRead,
     IncidenciaDetalleRead,
     IncidenciaEstadoUpdate,
-    EstadoIncidencia,
+    IncidenciaRead,
     Turno,
 )
+from app.models.usuario import RolUsuario, Usuario
 from app.services.incidencia_service import IncidenciaService
 
 
@@ -29,28 +27,20 @@ router = APIRouter(
 def reportar_incidencia(
     datos: IncidenciaCreate,
     service: IncidenciaService = Depends(get_incidencia_service),
+    usuario: Usuario = Depends(requerir_roles(RolUsuario.OPERARIO)),
 ):
     try:
         return service.reportar(
             maquina_codigo=datos.maquina_codigo,
-            usuario_id=datos.usuario_id,
+            usuario_id=usuario.id,
             descripcion=datos.descripcion,
             turno=datos.turno,
             prioridad=datos.prioridad,
         )
-
     except PermissionError as error:
-        raise HTTPException(
-            status_code=403,
-            detail=str(error),
-        ) from error
-
+        raise HTTPException(status_code=403, detail=str(error)) from error
     except ValueError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=str(error),
-        ) from error
-
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.get(
@@ -87,7 +77,6 @@ def listar_incidencias_detalladas(
     )
 
 
-
 @router.get(
     "/{incidencia_id}",
     response_model=IncidenciaRead,
@@ -98,14 +87,10 @@ def obtener_incidencia(
 ):
     try:
         return service.obtener_por_id(incidencia_id)
-
     except ValueError as error:
-        raise HTTPException(
-            status_code=404,
-            detail=str(error),
-        ) from error
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
-    
+
 @router.patch(
     "/{incidencia_id}/estado",
     response_model=IncidenciaRead,
@@ -114,16 +99,17 @@ def cambiar_estado_incidencia(
     incidencia_id: int,
     datos: IncidenciaEstadoUpdate,
     service: IncidenciaService = Depends(get_incidencia_service),
+    usuario: Usuario = Depends(
+        requerir_roles(RolUsuario.ENCARGADO, RolUsuario.MANTENIMIENTO)
+    ),
 ):
     try:
         return service.cambiar_estado(
             incidencia_id=incidencia_id,
             nuevo_estado=datos.estado,
+            rol_usuario=usuario.rol,
         )
-
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
     except ValueError as error:
-        raise HTTPException(
-            status_code=400,
-            detail=str(error),
-        ) from error
-
+        raise HTTPException(status_code=400, detail=str(error)) from error

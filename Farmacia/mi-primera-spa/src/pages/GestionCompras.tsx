@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import {
@@ -88,7 +87,6 @@ export default function GestionCompras({
   const [actualizandoId, setActualizandoId] =
     useState<number | null>(null);
 
-  // Formulario de cotización
   const [pedidoEditandoId, setPedidoEditandoId] =
     useState<number | null>(null);
 
@@ -284,7 +282,6 @@ export default function GestionCompras({
       try {
         await cargarPedidos();
       } catch {
-        // Conservamos el error original.
       }
     } finally {
       setActualizandoId(null);
@@ -314,7 +311,7 @@ export default function GestionCompras({
 
   const totalUrgentes = pedidos.filter(
     (p) =>
-      p.prioridad === "Urgente" &&
+      p.prioridad === "urgente" &&
       p.estado !== "Recibido" &&
       p.estado !== "Rechazado"
   ).length;
@@ -510,14 +507,12 @@ export default function GestionCompras({
                       <div className="pedido-badges">
                         <span
                           className={`badge-prioridad ${
-                            pedido.prioridad === "Urgente"
+                            pedido.prioridad === "urgente"
                               ? "badge-urgente"
-                              : pedido.prioridad === "Media"
-                              ? "badge-media"
-                              : "badge-baja"
+                              : "badge-media"
                           }`}
                         >
-                          {pedido.prioridad}
+                          {pedido.prioridad === "urgente" ? "Urgente" : "Normal"}
                         </span>
 
                         <span
@@ -595,7 +590,6 @@ export default function GestionCompras({
                       {pedido.justificacion}
                     </p>
 
-                    {/* FORMULARIO DE COTIZACIÓN */}
                     {puedeCotizar && pedido.estado === "En cotización" &&
                       editando && (
                         <form
@@ -676,7 +670,6 @@ export default function GestionCompras({
                         </form>
                       )}
 
-                    {/* ACCIONES DEL PEDIDO SEGÚN ROL */}
                     <div className="pedido-acciones">
                       {puedeDecidir && pedido.estado === "Pendiente de aprobación" && (
                         <>
@@ -781,6 +774,4 @@ export default function GestionCompras({
     </div>
   );
 }
-
-
 

@@ -1,5 +1,4 @@
-
-import { apiGet } from "./api";
+import { apiGet, apiPatch, apiPost } from "./api";
 
 export interface MaquinaAPI {
   id: number;
@@ -14,13 +13,9 @@ export async function obtenerMaquinas(): Promise<MaquinaAPI[]> {
   return apiGet<MaquinaAPI[]>("/api/v1/maquinas");
 }
 
-export async function obtenerMaquinaPorId(
-  id: number
-): Promise<MaquinaAPI> {
+export async function obtenerMaquinaPorId(id: number): Promise<MaquinaAPI> {
   return apiGet<MaquinaAPI>(`/api/v1/maquinas/${id}`);
 }
-
-import { apiPost } from "./api";
 
 export interface MaquinaGestion extends MaquinaAPI {
   activo: boolean;
@@ -34,15 +29,13 @@ export interface MaquinaGestion extends MaquinaAPI {
   responsable: string;
 }
 
-export type MaquinaGestionCreate = Omit<
-  MaquinaGestion,
-  "id" | "activo"
->;
+export type MaquinaGestionCreate = Omit<MaquinaGestion, "id" | "activo">;
 
 export interface RepuestoBOMAPI {
   id: number;
   codigo: string;
   nombre: string;
+  disponible: number;
   minimo_sugerido: number;
   unidad: string;
   ubicacion_sugerida: string;
@@ -67,61 +60,31 @@ export async function crearMaquinaConBOM(
 }
 
 export async function listarMaquinasGestion(): Promise<MaquinaGestion[]> {
-  return apiGet<MaquinaGestion[]>(
-    "/api/v1/maquinas?incluir_inactivas=true"
-  );
+  return apiGet<MaquinaGestion[]>("/api/v1/maquinas?incluir_inactivas=true");
 }
 
 export async function crearMaquina(
   datos: MaquinaGestionCreate
 ): Promise<MaquinaGestion> {
-  return apiPost<MaquinaGestion, MaquinaGestionCreate>(
-    "/api/v1/maquinas",
-    datos
-  );
+  return apiPost<MaquinaGestion, MaquinaGestionCreate>("/api/v1/maquinas", datos);
 }
 
 export async function editarMaquina(
   id: number,
   datos: MaquinaGestionCreate
 ): Promise<MaquinaGestion> {
-  const API_URL =
-    import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-  const respuesta = await fetch(`${API_URL}/api/v1/maquinas/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(datos),
-  });
-
-  if (!respuesta.ok) {
-    const error = await respuesta.json().catch(() => null);
-    throw new Error(error?.detail ?? "No se pudo editar la máquina");
-  }
-
-  return respuesta.json();
+  return apiPatch<MaquinaGestion, MaquinaGestionCreate>(
+    `/api/v1/maquinas/${id}`,
+    datos
+  );
 }
 
 export async function cambiarActivoMaquina(
   id: number,
   activo: boolean
 ): Promise<MaquinaGestion> {
-  const API_URL =
-    import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-  const respuesta = await fetch(
-    `${API_URL}/api/v1/maquinas/${id}/activo`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ activo }),
-    }
+  return apiPatch<MaquinaGestion, { activo: boolean }>(
+    `/api/v1/maquinas/${id}/activo`,
+    { activo }
   );
-
-  if (!respuesta.ok) {
-    const error = await respuesta.json().catch(() => null);
-    throw new Error(error?.detail ?? "No se pudo cambiar el estado");
-  }
-
-  return respuesta.json();
 }

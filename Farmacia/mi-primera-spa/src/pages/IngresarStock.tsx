@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
@@ -17,7 +16,6 @@ import {
 } from "../services/pedidosCompraService";
 
 import { apiGet } from "../services/api";
-import { servicioNotificaciones } from "../services/notificacionesService";
 
 import "./styles.css";
 
@@ -146,10 +144,6 @@ export default function IngresarStock({
     setUbicacion(repuesto?.ubicacion ?? "");
   }
 
-  // ==========================================
-  // CARGA INICIAL
-  // ==========================================
-
   useEffect(() => {
     let activo = true;
 
@@ -214,10 +208,6 @@ export default function IngresarStock({
     };
   }, [modoRecepcionCompra]);
 
-  // ==========================================
-  // SELECCIONAR REPUESTO MANUALMENTE
-  // ==========================================
-
   function handleRepuestoChange(id: number) {
     if (modoRecepcionCompra) return;
 
@@ -234,10 +224,6 @@ export default function IngresarStock({
     }
   }
 
-  // ==========================================
-  // SELECCIONAR PEDIDO DE COMPRA
-  // ==========================================
-
   function handlePedidoChange(id: number) {
     const item = pedidosAprobados.find(
       (p) => p.pedido.id === id
@@ -249,10 +235,6 @@ export default function IngresarStock({
     setMensajeExito("");
     setError("");
   }
-
-  // ==========================================
-  // ACTUALIZAR DATOS DESPUÉS DE GUARDAR
-  // ==========================================
 
   async function actualizarDespuesDeIngreso(
     repuestoId: number,
@@ -317,10 +299,6 @@ export default function IngresarStock({
       setUbicacion("");
     }
   }
-
-  // ==========================================
-  // REGISTRAR INGRESO / RECEPCIÓN
-  // ==========================================
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -393,10 +371,6 @@ export default function IngresarStock({
             datosIngreso
           );
 
-      // El backend confirmó el ingreso.
-      // Desde este punto, no debemos volver a enviarlo
-      // aunque falle la actualización de la pantalla.
-
       let detalleRecepcion = "";
 
       if (modoRecepcionCompra) {
@@ -436,8 +410,6 @@ export default function IngresarStock({
           errorActualizacion
         );
 
-        // No informamos un error de guardado porque
-        // la transacción ya fue confirmada.
         setError(
           "El ingreso se registró correctamente, pero " +
           "no se pudo actualizar el listado. " +
@@ -445,34 +417,6 @@ export default function IngresarStock({
         );
 
         setCargando(true);
-      }
-
-      // Notificación existente.
-      // No forma parte de la transacción de stock.
-      try {
-        await servicioNotificaciones.enviarNotificacion(
-          "cambio_parte",
-          `CARGA RN-08: ${cantidad} ` +
-            `${repuestoIngresado.unidad} recibidas de ` +
-            repuestoIngresado.nombre,
-          [
-            "encargados@planta.farmacia.com",
-            "compras@planta.farmacia.com",
-          ],
-          `Remito ${datosIngreso.remito}: ` +
-            `Se cargó stock físico en ` +
-            `${datosIngreso.ubicacion}. ` +
-            `Tarea delegada a: ` +
-            `${datosIngreso.tecnico_delegado}. ` +
-            `Nuevo stock total: ` +
-            `${resultado.stock_actual} ` +
-            `${repuestoIngresado.unidad}.`
-        );
-      } catch (errorNotificacion) {
-        console.error(
-          "El stock se guardó, pero falló la notificación:",
-          errorNotificacion
-        );
       }
     } catch (err) {
       setError(
@@ -484,10 +428,6 @@ export default function IngresarStock({
       setGuardando(false);
     }
   }
-
-  // ==========================================
-  // INTERFAZ
-  // ==========================================
 
   return (
     <div className="incidencia-container">
@@ -541,7 +481,6 @@ export default function IngresarStock({
           </div>
         )}
 
-        {/* PEDIDOS DE COMPRA APROBADOS */}
         {modoRecepcionCompra && (
           <div className="campo">
             <label htmlFor="pedido-compra-select">
@@ -626,7 +565,6 @@ export default function IngresarStock({
           </div>
         )}
 
-        {/* REPUESTO */}
         <div className="campo">
           <label htmlFor="repuesto-select">
             Repuesto recibido
@@ -687,7 +625,6 @@ export default function IngresarStock({
           </div>
         )}
 
-        {/* CANTIDAD */}
         <div className="campo">
           <label htmlFor="cantidad-input">
             Cantidad recibida
@@ -713,7 +650,6 @@ export default function IngresarStock({
           />
         </div>
 
-        {/* REMITO */}
         <div className="campo">
           <label htmlFor="remito-input">
             N° de Remito / Orden de Compra
@@ -734,7 +670,6 @@ export default function IngresarStock({
           />
         </div>
 
-        {/* UBICACIÓN */}
         <div className="campo">
           <label htmlFor="ubicacion-input">
             Ubicación física en el depósito
@@ -755,7 +690,6 @@ export default function IngresarStock({
           />
         </div>
 
-        {/* TÉCNICO DELEGADO */}
         <div className="campo">
           <label htmlFor="delegar-input">
             Delegar y supervisar carga física
@@ -785,7 +719,6 @@ export default function IngresarStock({
           </select>
         </div>
 
-        {/* PROVEEDOR */}
         <div className="campo">
           <label htmlFor="proveedor-input">
             Proveedor / Origen
@@ -805,7 +738,6 @@ export default function IngresarStock({
           />
         </div>
 
-        {/* OBSERVACIONES */}
         <div className="campo">
           <label htmlFor="obs-input">
             Observaciones de recepción
@@ -824,7 +756,6 @@ export default function IngresarStock({
           />
         </div>
 
-        {/* CONFIRMAR */}
         <button
           type="submit"
           className="boton-enviar"

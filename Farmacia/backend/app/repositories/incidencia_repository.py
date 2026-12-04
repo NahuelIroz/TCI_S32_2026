@@ -1,10 +1,3 @@
-
-"""Capa de persistencia para Incidencias.
-
-Utiliza SQLModel para acceder a PostgreSQL.
-No contiene reglas de negocio ni lógica HTTP.
-"""
-
 from sqlmodel import Session, select
 
 from app.models.foto_incidencia import FotoIncidencia
@@ -12,16 +5,10 @@ from app.models.incidencia import Incidencia, EstadoIncidencia, Turno
 from app.models.maquina import Maquina
 from app.models.usuario import Usuario
 
-
 class IncidenciaRepository:
 
     def __init__(self, session: Session):
         self.session = session
-
-    # -----------------------------------------
-    # OBTENER TODAS LAS INCIDENCIAS
-    # -----------------------------------------
-
 
     def listar(
         self,
@@ -92,21 +79,12 @@ class IncidenciaRepository:
 
         return resultado
 
-
-    # -----------------------------------------
-    # OBTENER UNA INCIDENCIA POR ID
-    # -----------------------------------------
-
     def obtener_por_id(
         self,
         incidencia_id: int
     ) -> Incidencia | None:
 
         return self.session.get(Incidencia, incidencia_id)
-
-    # -----------------------------------------
-    # BUSCAR MÁQUINA POR CÓDIGO
-    # -----------------------------------------
 
     def obtener_maquina(
         self,
@@ -119,10 +97,6 @@ class IncidenciaRepository:
 
         return self.session.exec(statement).first()
 
-    # -----------------------------------------
-    # BUSCAR USUARIO POR ID
-    # -----------------------------------------
-
     def obtener_usuario(
         self,
         usuario_id: int
@@ -130,17 +104,11 @@ class IncidenciaRepository:
 
         return self.session.get(Usuario, usuario_id)
 
-    # -----------------------------------------
-    # CREAR INCIDENCIA
-    # -----------------------------------------
-
-
     def crear(self, incidencia: Incidencia) -> Incidencia:
         try:
             self.session.add(incidencia)
             self.session.flush()
 
-            # El ID ya fue asignado por PostgreSQL
             incidencia.codigo = f"INC-{incidencia.id:04d}"
 
             self.session.add(incidencia)
@@ -152,7 +120,6 @@ class IncidenciaRepository:
         except Exception:
             self.session.rollback()
             raise
-
 
     def actualizar(self, incidencia: Incidencia) -> Incidencia:
         try:

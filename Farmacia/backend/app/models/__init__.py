@@ -8,3 +8,5 @@ from app.models.scanner import ScannerResultado
 from app.models.tablero import TableroResumen
 from app.models.tarea import Tarea, TareaRead
 from app.models.estadistica import EstadisticasHistoricosRead
+from app.models.notificacion import Notificacion, NotificacionRead
+from app.models.reserva import ReservaRepuesto, ReservaRead

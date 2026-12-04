@@ -1,12 +1,11 @@
-
-import { apiGet, apiPost } from "./api";
+import { apiGet, apiPatch, apiPost } from "./api";
 
 import type {
   IngresoStockCreate,
   IngresoStockResponse,
 } from "./repuestosService";
 
-export type PrioridadPedido = "Baja" | "Media" | "Urgente";
+export type PrioridadPedido = "normal" | "urgente";
 
 export type EstadoPedido =
   | "Pendiente de aprobación"
@@ -38,7 +37,6 @@ export interface PedidoCompraCreate {
   cantidad: number;
   prioridad: PrioridadPedido;
   justificacion: string;
-  solicitante: string;
   monto_estimado: number;
   proveedor: string;
 }
@@ -62,36 +60,15 @@ export async function crearPedidoCompra(
   );
 }
 
-// Actualizar estado de un pedido
 export async function actualizarEstadoPedido(
   pedidoId: number,
   estado: EstadoPedido
 ): Promise<PedidoCompraAPI> {
-  const baseUrl =
-    import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-  const response = await fetch(
-    `${baseUrl}/api/v1/pedidos-compra/${pedidoId}/estado`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ estado }),
-    }
+  return apiPatch<PedidoCompraAPI, { estado: EstadoPedido }>(
+    `/api/v1/pedidos-compra/${pedidoId}/estado`,
+    { estado }
   );
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-
-    throw new Error(
-      error?.detail ?? "No se pudo actualizar el pedido"
-    );
-  }
-
-  return response.json() as Promise<PedidoCompraAPI>;
 }
-
 
 export interface CotizacionPedidoUpdate {
   proveedor: string;
@@ -102,37 +79,13 @@ export async function actualizarCotizacionPedido(
   pedidoId: number,
   datos: CotizacionPedidoUpdate
 ): Promise<PedidoCompraAPI> {
-  const baseUrl =
-    import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-  const response = await fetch(
-    `${baseUrl}/api/v1/pedidos-compra/${pedidoId}/cotizacion`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(datos),
-    }
+  return apiPatch<PedidoCompraAPI, CotizacionPedidoUpdate>(
+    `/api/v1/pedidos-compra/${pedidoId}/cotizacion`,
+    datos
   );
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-
-    throw new Error(
-      typeof error?.detail === "string"
-        ? error.detail
-        : "No se pudo registrar la cotización."
-    );
-  }
-
-  return response.json() as Promise<PedidoCompraAPI>;
 }
 
-
-
-export interface RecepcionCompraResponse
-  extends IngresoStockResponse {
+export interface RecepcionCompraResponse extends IngresoStockResponse {
   pedido_compra_id: number;
   cantidad_solicitada: number;
   cantidad_recibida_acumulada: number;
@@ -144,33 +97,11 @@ export async function registrarRecepcionCompra(
   pedidoId: number,
   datos: IngresoStockCreate
 ): Promise<RecepcionCompraResponse> {
-  const baseUrl =
-    import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-  const response = await fetch(
-    `${baseUrl}/api/v1/repuestos/pedidos-compra/${pedidoId}/recepciones`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(datos),
-    }
+  return apiPost<RecepcionCompraResponse, IngresoStockCreate>(
+    `/api/v1/repuestos/pedidos-compra/${pedidoId}/recepciones`,
+    datos
   );
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-
-    throw new Error(
-      typeof error?.detail === "string"
-        ? error.detail
-        : "No se pudo registrar la recepción."
-    );
-  }
-
-  return response.json() as Promise<RecepcionCompraResponse>;
 }
-
 
 export interface RecepcionCompraAPI {
   id: number;
@@ -195,79 +126,12 @@ export async function obtenerRecepcionesCompra(
   );
 }
 
-export async function decisionGerenciaPedido(
-  pedidoId: number,
-  estado: "Aprobado" | "Rechazado"
-): Promise<PedidoCompraAPI> {
-  const baseUrl =
-    import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-  const response = await fetch(
-    `${baseUrl}/api/v1/pedidos-compra/${pedidoId}/decision-gerencia`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ estado }),
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    throw new Error(
-      typeof error?.detail === "string"
-        ? error.detail
-        : "No se pudo procesar la decisión de Gerencia."
-    );
-  }
-
-  return response.json() as Promise<PedidoCompraAPI>;
-}
-
-export async function aprobarTodosPendientesGerencia(): Promise<PedidoCompraAPI[]> {
-  return apiPost<PedidoCompraAPI[], Record<string, never>>(
-    "/api/v1/pedidos-compra/aprobar-pendientes",
-    {}
-  );
-}
-
 export async function marcarNotificacionPedidoLeida(
   pedidoId: number,
   notificacion_leida = true
 ): Promise<PedidoCompraAPI> {
-  const baseUrl =
-    import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-  const response = await fetch(
-    `${baseUrl}/api/v1/pedidos-compra/${pedidoId}/notificacion-leida`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ notificacion_leida }),
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => null);
-    throw new Error(
-      typeof error?.detail === "string"
-        ? error.detail
-        : "No se pudo actualizar la notificación."
-    );
-  }
-
-  return response.json() as Promise<PedidoCompraAPI>;
-}
-
-export async function marcarTodasNotificacionesPedidosLeidas(): Promise<PedidoCompraAPI[]> {
-  return apiPost<PedidoCompraAPI[], Record<string, never>>(
-    "/api/v1/pedidos-compra/marcar-todas-leidas",
-    {}
+  return apiPatch<PedidoCompraAPI, { notificacion_leida: boolean }>(
+    `/api/v1/pedidos-compra/${pedidoId}/notificacion-leida`,
+    { notificacion_leida }
   );
 }
-
-
-

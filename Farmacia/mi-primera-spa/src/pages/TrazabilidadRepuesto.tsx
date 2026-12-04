@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import type { Repuesto } from "../data/repuestos";
@@ -37,10 +36,6 @@ export default function TrazabilidadRepuesto({
 
   const [errorRepuestos, setErrorRepuestos] = useState("");
   const [errorMovimientos, setErrorMovimientos] = useState("");
-
-  // ==========================================
-  // CARGAR REPUESTOS DESDE POSTGRESQL
-  // ==========================================
 
   useEffect(() => {
     let activo = true;
@@ -87,19 +82,11 @@ export default function TrazabilidadRepuesto({
     };
   }, []);
 
-  // ==========================================
-  // REPUESTO SELECCIONADO
-  // ==========================================
-
   const repuestoInfo = repuestos.find(
     (r) => r.codigo === repuestoSeleccionado
   );
 
   const repuestoId = repuestoInfo?.id;
-
-  // ==========================================
-  // CARGAR MOVIMIENTOS DEL REPUESTO
-  // ==========================================
 
   useEffect(() => {
     let activo = true;
@@ -148,10 +135,6 @@ export default function TrazabilidadRepuesto({
     };
   }, [repuestoId]);
 
-  // ==========================================
-  // FORMATEAR FECHA
-  // ==========================================
-
   const formatearFecha = (fecha: string) => {
     return new Date(fecha).toLocaleString("es-AR", {
       day: "2-digit",
@@ -161,10 +144,6 @@ export default function TrazabilidadRepuesto({
       minute: "2-digit",
     });
   };
-
-  // ==========================================
-  // ESTILO SEGÚN TIPO DE MOVIMIENTO
-  // ==========================================
 
   const getHitoBadgeClass = (
     tipo: MovimientoStockAPI["tipo"]
@@ -196,10 +175,6 @@ export default function TrazabilidadRepuesto({
     }
   };
 
-  // ==========================================
-  // INTERFAZ
-  // ==========================================
-
   return (
     <div className="incidencia-container">
 
@@ -229,10 +204,6 @@ export default function TrazabilidadRepuesto({
             cuando sus respectivos módulos estén conectados.
           </p>
         </div>
-
-        {/* ======================================
-            SELECTOR DE REPUESTOS
-        ====================================== */}
 
         <div className="form-group mb-md">
 
@@ -273,10 +244,6 @@ export default function TrazabilidadRepuesto({
             {errorRepuestos}
           </p>
         )}
-
-        {/* ======================================
-            INFORMACIÓN DEL REPUESTO
-        ====================================== */}
 
         {repuestoInfo && (
           <div className="tablero-bloque">
@@ -342,10 +309,6 @@ export default function TrazabilidadRepuesto({
             </div>
           </div>
         )}
-
-        {/* ======================================
-            LÍNEA DE TIEMPO
-        ====================================== */}
 
         <h3 className="seccion-subtitulo">
           Línea de tiempo interna

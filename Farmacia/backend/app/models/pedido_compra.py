@@ -1,15 +1,14 @@
-
 from datetime import datetime, timezone
 from enum import Enum
 
 from pydantic import ConfigDict, field_validator
+from sqlalchemy import Column, String
 from sqlmodel import SQLModel, Field
 
 
 class PrioridadPedido(str, Enum):
-    BAJA = "Baja"
-    MEDIA = "Media"
-    URGENTE = "Urgente"
+    NORMAL = "normal"
+    URGENTE = "urgente"
 
 
 class EstadoPedido(str, Enum):
@@ -18,6 +17,19 @@ class EstadoPedido(str, Enum):
     APROBADO = "Aprobado"
     RECHAZADO = "Rechazado"
     RECIBIDO = "Recibido"
+
+
+def normalizar_urgencia(valor: str | PrioridadPedido) -> PrioridadPedido:
+    if isinstance(valor, PrioridadPedido):
+        return valor
+    if not isinstance(valor, str):
+        raise ValueError("La urgencia debe ser 'normal' o 'urgente'")
+    limpio = valor.strip().lower()
+    if limpio in ("normal", "media", "baja"):
+        return PrioridadPedido.NORMAL
+    if limpio in ("urgente", "alta", "critica", "crítica"):
+        return PrioridadPedido.URGENTE
+    raise ValueError("La urgencia canónica solo admite 'normal' o 'urgente'")
 
 
 class PedidoCompra(SQLModel, table=True):
@@ -32,7 +44,10 @@ class PedidoCompra(SQLModel, table=True):
 
     cantidad: int = Field(gt=0)
 
-    prioridad: PrioridadPedido
+    prioridad: str = Field(
+        default=PrioridadPedido.NORMAL.value,
+        sa_column=Column(String(20), nullable=False)
+    )
 
     justificacion: str = Field(max_length=1000)
 
@@ -59,20 +74,23 @@ class PedidoCompra(SQLModel, table=True):
 class PedidoCompraCreate(SQLModel):
     repuesto_id: int = Field(gt=0)
     cantidad: int = Field(gt=0)
-    prioridad: PrioridadPedido
+    prioridad: PrioridadPedido = PrioridadPedido.NORMAL
     justificacion: str = Field(min_length=1, max_length=1000)
-    solicitante: str = Field(min_length=1, max_length=200)
+    solicitante: str | None = Field(default=None, max_length=200)
     monto_estimado: float = Field(default=0, ge=0)
     proveedor: str = Field(default="", max_length=200)
 
-    @field_validator("justificacion", "solicitante")
+    @field_validator("prioridad", mode="before")
+    @classmethod
+    def validar_urgencia(cls, valor: str | PrioridadPedido) -> PrioridadPedido:
+        return normalizar_urgencia(valor)
+
+    @field_validator("justificacion")
     @classmethod
     def validar_texto(cls, valor: str) -> str:
         valor = valor.strip()
-
         if not valor:
             raise ValueError("El campo no puede estar vacío")
-
         return valor
 
 
@@ -82,7 +100,6 @@ class PedidoCompraEstadoUpdate(SQLModel):
 
 class PedidoCompraNotificacionUpdate(SQLModel):
     notificacion_leida: bool = True
-
 
 
 class PedidoCompraRead(SQLModel):
@@ -107,7 +124,6 @@ class PedidoCompraRead(SQLModel):
     notificacion_leida: bool
 
 
-
 class PedidoCompraCotizacionUpdate(SQLModel):
     proveedor: str = Field(min_length=1, max_length=200)
     monto_estimado: float = Field(gt=0)
@@ -116,8 +132,6 @@ class PedidoCompraCotizacionUpdate(SQLModel):
     @classmethod
     def validar_proveedor(cls, valor: str) -> str:
         valor = valor.strip()
-
         if not valor:
             raise ValueError("El proveedor no puede estar vacío")
-
         return valor

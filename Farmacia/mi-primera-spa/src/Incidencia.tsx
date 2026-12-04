@@ -1,5 +1,4 @@
 interface IncidenciaProps {
-    //en la interface se definen las propiedades que va a recibir el componente, en este caso maquina y descripcion
   maquina: string
   descripcion: string
   

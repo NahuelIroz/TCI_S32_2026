@@ -1,5 +1,3 @@
-"""Tests unitarios para el perfil Gerencia y el Tablero de Seguimiento Ejecutivo."""
-
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import MagicMock
@@ -13,24 +11,19 @@ from app.models.tablero import IncidenciaTablero, ResumenMaquinas, TableroResume
 from app.models.usuario import RolUsuario, Usuario
 from app.services.tablero_service import TableroService
 
-
 class TestTableroGerencia(unittest.TestCase):
-    """Batería de 20 tests unitarios que validan la lógica de negocio y seguridad de Gerencia."""
 
     def setUp(self):
-        """Configuración de mocks y servicio para cada prueba."""
         self.mock_repo = MagicMock()
         self.service = TableroService(self.mock_repo)
 
    
 
     def test_01_rol_gerencia_valor_enum(self):
-        """Verifica que el rol GERENCIA esté definido correctamente en el enum del sistema."""
         self.assertEqual(RolUsuario.GERENCIA.value, "GERENCIA")
         self.assertIn("GERENCIA", [r.value for r in RolUsuario])
 
     def test_02_permisos_gerencia_acceso_permitido(self):
-        """Verifica que un usuario con rol GERENCIA tenga acceso al verificador de roles de gerencia."""
         usuario_gerente = Usuario(
             id=1,
             username="gerente1",
@@ -45,7 +38,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(resultado.rol, RolUsuario.GERENCIA)
 
     def test_03_permisos_gerencia_deniega_operario(self):
-        """Verifica que un usuario con rol OPERARIO reciba HTTP 403 al intentar acceder a Gerencia."""
         usuario_operario = Usuario(
             id=2,
             username="operario1",
@@ -61,7 +53,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertIn("Permisos insuficientes", ctx.exception.detail)
 
     def test_04_permisos_gerencia_deniega_mantenimiento(self):
-        """Verifica que un usuario con rol MANTENIMIENTO reciba HTTP 403 en endpoints exclusivos de Gerencia."""
         usuario_mantenimiento = Usuario(
             id=3,
             username="tecnico1",
@@ -76,7 +67,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 403)
 
     def test_05_permisos_gerencia_deniega_encargado(self):
-        """Verifica que un usuario con rol ENCARGADO sea bloqueado en endpoints reservados para Gerencia."""
         usuario_encargado = Usuario(
             id=4,
             username="encargado1",
@@ -93,7 +83,6 @@ class TestTableroGerencia(unittest.TestCase):
    
 
     def test_06_resumen_maquinas_conteo_operativas(self):
-        """Verifica que se cuenten correctamente las máquinas en estado OPERATIVA."""
         self.mock_repo.obtener_maquinas.return_value = [
             Maquina(codigo="M-01", nombre="Envasadora 1", tipo="Env", sector="A", estado="OPERATIVA", oee=80.0),
             Maquina(codigo="M-02", nombre="Envasadora 2", tipo="Env", sector="A", estado="OPERATIVO", oee=85.0),
@@ -105,7 +94,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(resumen.maquinas.operativas, 2)
 
     def test_07_resumen_maquinas_conteo_en_alerta(self):
-        """Verifica que se cuenten correctamente las máquinas en estado ALERTA o EN ALERTA."""
         self.mock_repo.obtener_maquinas.return_value = [
             Maquina(codigo="M-01", nombre="Bomba 1", tipo="Bom", sector="A", estado="ALERTA", oee=70.0),
             Maquina(codigo="M-02", nombre="Bomba 2", tipo="Bom", sector="A", estado="EN ALERTA", oee=72.0),
@@ -117,7 +105,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(resumen.maquinas.en_alerta, 2)
 
     def test_08_resumen_maquinas_conteo_en_mantenimiento(self):
-        """Verifica que se contabilicen las máquinas en mantenimiento programado o correctivo."""
         self.mock_repo.obtener_maquinas.return_value = [
             Maquina(codigo="M-01", nombre="Compresor 1", tipo="Comp", sector="A", estado="MANTENIMIENTO", oee=50.0),
             Maquina(codigo="M-02", nombre="Compresor 2", tipo="Comp", sector="A", estado="EN MANTENIMIENTO", oee=55.0),
@@ -128,7 +115,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(resumen.maquinas.en_mantenimiento, 2)
 
     def test_09_resumen_maquinas_conteo_detenidas(self):
-        """Verifica que se identifiquen las máquinas paradas o fuera de servicio."""
         self.mock_repo.obtener_maquinas.return_value = [
             Maquina(codigo="M-01", nombre="Reactor 1", tipo="React", sector="Q", estado="DETENIDA", oee=0.0),
             Maquina(codigo="M-02", nombre="Reactor 2", tipo="React", sector="Q", estado="DETENIDO", oee=0.0),
@@ -140,7 +126,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(resumen.maquinas.detenidas, 2)
 
     def test_10_resumen_maquinas_conteo_total(self):
-        """Verifica que el total de máquinas informadas a Gerencia coincida con la suma de la flota."""
         self.mock_repo.obtener_maquinas.return_value = [
             Maquina(codigo="M-01", nombre="M1", tipo="T1", sector="S1", estado="OPERATIVA"),
             Maquina(codigo="M-02", nombre="M2", tipo="T1", sector="S1", estado="ALERTA"),
@@ -153,7 +138,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(resumen.maquinas.total, 4)
 
     def test_11_resumen_maquinas_sin_maquinas_cero_division(self):
-        """Valida que si no hay máquinas registradas en la planta, el OEE sea 0.0 y no lance ZeroDivisionError."""
         self.mock_repo.obtener_maquinas.return_value = []
         self.mock_repo.obtener_incidencias_activas.return_value = []
 
@@ -165,8 +149,6 @@ class TestTableroGerencia(unittest.TestCase):
   
 
     def test_12_oee_promedio_calculo_redondeo(self):
-        """Verifica que el promedio de OEE para Gerencia se calcule con precisión y se redondee a 1 decimal."""
-        # Promedio: (80.4 + 90.5 + 75.2) / 3 = 246.1 / 3 = 82.033... -> 82.0
         self.mock_repo.obtener_maquinas.return_value = [
             Maquina(codigo="M-01", nombre="M1", tipo="T", sector="S", estado="OPERATIVA", oee=80.4),
             Maquina(codigo="M-02", nombre="M2", tipo="T", sector="S", estado="OPERATIVA", oee=90.5),
@@ -178,7 +160,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(resumen.maquinas.oee_promedio, 82.0)
 
     def test_13_oee_promedio_maquinas_sin_oee(self):
-        """Verifica que las máquinas con OEE nulo o 0 no causen errores de tipo en la sumatoria."""
         self.mock_repo.obtener_maquinas.return_value = [
             Maquina(codigo="M-01", nombre="M1", tipo="T", sector="S", estado="OPERATIVA", oee=100.0),
             Maquina(codigo="M-02", nombre="M2", tipo="T", sector="S", estado="DETENIDA", oee=0.0),
@@ -189,7 +170,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(resumen.maquinas.oee_promedio, 50.0)
 
     def test_14_normalizacion_estados_mayusculas_y_espacios(self):
-        """Valida que los estados ingresados con espacios o minúsculas se normalicen sin perderse."""
         self.mock_repo.obtener_maquinas.return_value = [
             Maquina(codigo="M-01", nombre="M1", tipo="T", sector="S", estado="  operativa  "),
             Maquina(codigo="M-02", nombre="M2", tipo="T", sector="S", estado="AlErTa"),
@@ -205,7 +185,6 @@ class TestTableroGerencia(unittest.TestCase):
  
 
     def test_15_mapeo_incidencia_tablero_campos_completos(self):
-        """Verifica que la incidencia se transforme correctamente al DTO con máquina y técnico asignado."""
         ahora = datetime.now(timezone.utc)
         inc = Incidencia(
             id=10,
@@ -239,7 +218,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(item.tecnico, "Carlos Gómez")
 
     def test_16_mapeo_incidencia_sin_maquina_asociada(self):
-        """Verifica que si una incidencia huérfana no tiene máquina válida, use valores por defecto seguros."""
         inc = Incidencia(
             id=11,
             codigo="INC-0011",
@@ -261,7 +239,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(item.maquina_nombre, "Máquina no encontrada")
 
     def test_17_mapeo_incidencia_sin_tecnico_asignado(self):
-        """Verifica que si no hay usuario informante/técnico, indique 'Sin asignar'."""
         inc = Incidencia(
             id=12,
             codigo="INC-0012",
@@ -282,7 +259,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(item.tecnico, "Sin asignar")
 
     def test_18_incidencias_activas_cuenta_correctamente(self):
-        """Verifica que el contador 'incidencias_activas' sea consistente con la cantidad de incidencias devueltas."""
         inc1 = Incidencia(
             id=1, codigo="I1", maquina_id=1, usuario_reportante_id=1,
             descripcion="F1", turno=Turno.MANANA, prioridad=PrioridadIncidencia.MEDIA,
@@ -306,7 +282,6 @@ class TestTableroGerencia(unittest.TestCase):
    
 
     def test_19_tablero_resumen_dto_valido(self):
-        """Verifica que el modelo TableroResumen se instancie con los tipos correctos de sus miembros."""
         maquinas_info = ResumenMaquinas(
             total=10,
             operativas=7,
@@ -339,7 +314,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertEqual(tablero.incidencias[0].codigo, "INC-0001")
 
     def test_20_tablero_resumen_serializacion_json(self):
-        """Verifica que el modelo TableroResumen pueda ser serializado a JSON para la respuesta HTTP de FastAPI."""
         maquinas_info = ResumenMaquinas(
             total=5,
             operativas=4,
@@ -359,7 +333,6 @@ class TestTableroGerencia(unittest.TestCase):
         self.assertIn("incidencias", json_dict)
         self.assertEqual(json_dict["maquinas"]["oee_promedio"], 91.2)
         self.assertEqual(json_dict["incidencias_activas"], 0)
-
 
 if __name__ == "__main__":
     unittest.main()

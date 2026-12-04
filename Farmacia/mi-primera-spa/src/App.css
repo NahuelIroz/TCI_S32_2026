@@ -183,7 +183,6 @@
   }
 }
 
-
 .login {
   width: 100%;
   max-width: 420px;
@@ -290,7 +289,6 @@
   text-decoration: underline;
 }
 
-/* Pharmacy dashboard */
 .pharma-app {
   min-height: 100vh;
   color: #19324d;

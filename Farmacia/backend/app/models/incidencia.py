@@ -61,7 +61,7 @@ class Incidencia(SQLModel, table=True):
 
 class IncidenciaCreate(SQLModel):
     maquina_codigo: str
-    usuario_id: int
+    usuario_id: int | None = None
     descripcion: str
     turno: Turno
     prioridad: PrioridadIncidencia = PrioridadIncidencia.MEDIA

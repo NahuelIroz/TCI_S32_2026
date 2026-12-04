@@ -1,6 +1,3 @@
-
-"""Controlador para autenticación y login de usuarios."""
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlmodel import Session, select
@@ -18,13 +15,9 @@ router = APIRouter(
     tags=["Autenticación"]
 )
 
-
-
-
 class LoginRequest(BaseModel):
     username: str
     password: str
-
 
 class UsuarioResponse(BaseModel):
     id: int
@@ -32,17 +25,12 @@ class UsuarioResponse(BaseModel):
     nombre: str
     rol: RolUsuario
 
-
 class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     usuario: UsuarioResponse
 
-
-
-
 def seed_usuarios_si_no_existen(session: Session) -> None:
-    """Crea los usuarios base si no existen en la base de datos."""
 
     usuarios_base = [
         {
@@ -95,9 +83,6 @@ def seed_usuarios_si_no_existen(session: Session) -> None:
 
     session.commit()
 
-
-
-
 @router.post("/login", response_model=LoginResponse)
 def login(
     datos: LoginRequest,
@@ -126,7 +111,6 @@ def login(
             detail="Usuario o contraseña incorrectos"
         )
 
-    # Generar token JWT con id, username y rol
     token = crear_token({
         "sub": str(usuario.id),
         "username": usuario.username,

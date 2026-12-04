@@ -1,9 +1,5 @@
 import { apiGet, apiPost, apiPatch } from "./api";
 
-// ==========================================
-// TIPOS
-// ==========================================
-
 export type EstadoTarea =
   | "Pendiente"
   | "En Curso"
@@ -19,10 +15,6 @@ export type TipoTarea =
   | "Preventivo"
   | "Correctivo"
   | "Predictivo";
-
-// ==========================================
-// INTERFACES
-// ==========================================
 
 export interface TareaAPI {
   id: number;
@@ -67,10 +59,6 @@ export interface ProgresoTareaDTO {
   observaciones?: string | null;
 }
 
-// ==========================================
-// OBTENER TODAS LAS TAREAS
-// ==========================================
-
 export async function obtenerTareas(
   tipo?: TipoTarea,
   estado?: EstadoTarea,
@@ -95,10 +83,6 @@ export async function obtenerTareas(
   );
 }
 
-// ==========================================
-// OBTENER MIS TAREAS
-// ==========================================
-
 export async function obtenerMisTareas(
   estado?: EstadoTarea
 ): Promise<TareaAPI[]> {
@@ -118,10 +102,6 @@ export async function obtenerMisTareas(
   );
 }
 
-// ==========================================
-// OBTENER DETALLE
-// ==========================================
-
 export async function obtenerTareaPorId(
   id: number
 ): Promise<TareaAPI> {
@@ -131,20 +111,12 @@ export async function obtenerTareaPorId(
   );
 }
 
-// ==========================================
-// OBTENER TÉCNICOS ACTIVOS
-// ==========================================
-
 export async function obtenerTecnicos(): Promise<TecnicoAPI[]> {
 
   return apiGet<TecnicoAPI[]>(
     "/api/v1/tareas/tecnicos"
   );
 }
-
-// ==========================================
-// CREAR TAREA
-// ==========================================
 
 export async function crearTarea(
   datos: TareaCreateDTO
@@ -155,10 +127,6 @@ export async function crearTarea(
     datos
   );
 }
-
-// ==========================================
-// ACTUALIZAR PROGRESO Y OBSERVACIONES
-// ==========================================
 
 export async function actualizarProgresoTarea(
   id: number,

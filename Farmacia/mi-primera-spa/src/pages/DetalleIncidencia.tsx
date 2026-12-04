@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import {
@@ -24,19 +23,11 @@ import {
 
 import "./styles.css";
 
-// ==========================================
-// PROPIEDADES DEL COMPONENTE
-// ==========================================
-
 interface DetalleIncidenciaProps {
   incidenciaId: number;
   rolUsuario: RolUsuario;
   onBack: () => void;
 }
-
-// ==========================================
-// NOMBRES DE LOS ESTADOS
-// ==========================================
 
 const nombresEstado: Record<EstadoIncidenciaAPI, string> = {
   REPORTADA: "Reportada",
@@ -47,10 +38,6 @@ const nombresEstado: Record<EstadoIncidenciaAPI, string> = {
   RECHAZADA: "Rechazada",
 };
 
-// ==========================================
-// COMPONENTE
-// ==========================================
-
 function DetalleIncidencia({
   incidenciaId,
   rolUsuario,
@@ -60,19 +47,15 @@ function DetalleIncidencia({
   const [fotos, setFotos] = useState<FotoIncidenciaAPI[]>([]);
   const [errorFotos, setErrorFotos] = useState("");
 
-  // Datos de la incidencia
   const [incidencia, setIncidencia] =
     useState<IncidenciaAPI | null>(null);
 
-  // Datos de la máquina asociada
   const [maquina, setMaquina] =
     useState<MaquinaAPI | null>(null);
 
-  // Estados de carga
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
-  // Estados para actualizar la incidencia
   const [nuevoEstado, setNuevoEstado] =
     useState<EstadoIncidenciaAPI | "">("");
 
@@ -82,20 +65,12 @@ function DetalleIncidencia({
   const [errorEstado, setErrorEstado] = useState("");
   const [mensajeEstado, setMensajeEstado] = useState("");
 
-  // ==========================================
-  // ESTADOS PERMITIDOS SEGÚN EL ROL
-  // ==========================================
-
   const estadosDisponibles = incidencia
     ? obtenerEstadosPermitidos(
         incidencia.estado,
         rolUsuario
       )
     : [];
-
-  // ==========================================
-  // CARGAR DETALLE DE INCIDENCIA
-  // ==========================================
 
   useEffect(() => {
     let activo = true;
@@ -114,11 +89,9 @@ function DetalleIncidencia({
         setErrorEstado("");
         setMensajeEstado("");
 
-        // Obtener incidencia desde FastAPI
         const datosIncidencia =
           await obtenerIncidenciaPorId(incidenciaId);
 
-        // Obtener máquina asociada desde FastAPI
         const datosMaquina =
           await obtenerMaquinaPorId(
             datosIncidencia.maquina_id
@@ -159,18 +132,12 @@ function DetalleIncidencia({
 
   }, [incidenciaId]);
 
-  // ==========================================
-  // GUARDAR CAMBIO DE ESTADO
-  // ==========================================
-
   const guardarCambioEstado = async () => {
 
     if (!incidencia || !nuevoEstado || guardandoEstado) {
       return;
     }
 
-    // Validar que el rol tenga permiso
-    // para realizar esta transición
     if (!estadosDisponibles.includes(nuevoEstado)) {
       setErrorEstado(
         "Tu perfil no tiene permisos para realizar este cambio de estado."
@@ -184,17 +151,14 @@ function DetalleIncidencia({
 
     try {
 
-      // PATCH al backend
       const incidenciaActualizada =
         await cambiarEstadoIncidencia(
           incidencia.id,
           nuevoEstado
         );
 
-      // Actualizar información en pantalla
       setIncidencia(incidenciaActualizada);
 
-      // Limpiar selector
       setNuevoEstado("");
 
       setMensajeEstado(
@@ -214,14 +178,9 @@ function DetalleIncidencia({
     }
   };
 
-  // ==========================================
-  // INTERFAZ
-  // ==========================================
-
   return (
     <div className="incidencia-container">
 
-      {/* ENCABEZADO */}
       <header className="incidencia-header">
 
         <button
@@ -253,10 +212,6 @@ function DetalleIncidencia({
 
           <div className="detalle-incidencia">
 
-            {/* ======================================
-                CÓDIGO Y ESTADO
-            ====================================== */}
-
             <div className="detalle-encabezado">
 
               <h2>{incidencia.codigo}</h2>
@@ -268,10 +223,6 @@ function DetalleIncidencia({
             </div>
 
             <hr />
-
-            {/* ======================================
-                MÁQUINA
-            ====================================== */}
 
             <div className="campo">
 
@@ -287,10 +238,6 @@ function DetalleIncidencia({
               </small>
 
             </div>
-
-            {/* ======================================
-                INFORMACIÓN GENERAL
-            ====================================== */}
 
             <div className="detalle-grid">
 
@@ -326,10 +273,6 @@ function DetalleIncidencia({
 
             <hr />
 
-            {/* ======================================
-                DESCRIPCIÓN
-            ====================================== */}
-
             <div className="campo">
 
               <strong>Descripción de la falla</strong>
@@ -351,10 +294,6 @@ function DetalleIncidencia({
               </div>
             </div>
 
-            {/* ======================================
-                TÉCNICO
-            ====================================== */}
-
             <div className="campo">
 
               <strong>Técnico asignado</strong>
@@ -364,10 +303,6 @@ function DetalleIncidencia({
             </div>
 
             <hr />
-
-            {/* ======================================
-                ACTUALIZAR ESTADO
-            ====================================== */}
 
             <div className="campo">
 
@@ -442,7 +377,6 @@ function DetalleIncidencia({
 
               )}
 
-              {/* ERROR AL GUARDAR */}
               {errorEstado && (
 
                 <p
@@ -454,7 +388,6 @@ function DetalleIncidencia({
 
               )}
 
-              {/* MENSAJE DE ÉXITO */}
               {mensajeEstado && (
 
                 <p
@@ -469,10 +402,6 @@ function DetalleIncidencia({
             </div>
 
             <hr />
-
-            {/* ======================================
-                VOLVER
-            ====================================== */}
 
             <button
               type="button"
@@ -497,5 +426,4 @@ function DetalleIncidencia({
 }
 
 export default DetalleIncidencia;
-
 

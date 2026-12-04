@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 
 import RepuestoCard from "../components/RepuestoCard";
@@ -14,10 +13,6 @@ import {
 
 import "./styles.css";
 
-// ==========================================
-// PROPIEDADES
-// ==========================================
-
 interface ConsultarStockProps {
   onBack?: () => void;
   onComprar?: (repuesto: Repuesto) => void;
@@ -26,26 +21,19 @@ interface ConsultarStockProps {
 
 type FiltroStock = "Todos" | EstadoStock;
 
-// ==========================================
-// COMPONENTE
-// ==========================================
-
 function ConsultarStock({
   onBack,
   onComprar,
   onVerTrazabilidad,
 }: ConsultarStockProps) {
 
-  // Datos obtenidos desde FastAPI
   const [repuestos, setRepuestos] =
     useState<Repuesto[]>([]);
 
-  // Filtros
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] =
     useState<FiltroStock>("Todos");
 
-  // Estados de carga
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
@@ -55,10 +43,6 @@ function ConsultarStock({
     "Stock Bajo",
     "Agotado",
   ];
-
-  // ==========================================
-  // CONSULTAR REPUESTOS DESDE FASTAPI
-  // ==========================================
 
   useEffect(() => {
     let activo = true;
@@ -101,10 +85,6 @@ function ConsultarStock({
 
   }, []);
 
-  // ==========================================
-  // INDICADORES DE STOCK
-  // ==========================================
-
   const total = repuestos.length;
 
   const bajoMinimo = repuestos.filter(
@@ -114,10 +94,6 @@ function ConsultarStock({
   const agotados = repuestos.filter(
     (r) => r.estado === "Agotado"
   ).length;
-
-  // ==========================================
-  // BÚSQUEDA Y FILTROS
-  // ==========================================
 
   const repuestosFiltrados = repuestos.filter(
     (repuesto) => {
@@ -136,10 +112,6 @@ function ConsultarStock({
     }
   );
 
-  // ==========================================
-  // COMPRAR REPUESTO
-  // ==========================================
-
   const comprarRepuesto = (repuesto: Repuesto) => {
 
     if (onComprar) {
@@ -151,14 +123,9 @@ function ConsultarStock({
     }
   };
 
-  // ==========================================
-  // INTERFAZ
-  // ==========================================
-
   return (
     <div className="incidencia-container consultar-stock">
 
-      {/* ENCABEZADO */}
       <header className="incidencia-header">
 
         <button
@@ -175,10 +142,6 @@ function ConsultarStock({
       </header>
 
       <main className="incidencia-form stock-contenido">
-
-        {/* ======================================
-            BUSCADOR
-        ====================================== */}
 
         <div className="campo">
 
@@ -197,10 +160,6 @@ function ConsultarStock({
           />
 
         </div>
-
-        {/* ======================================
-            RESUMEN DE STOCK
-        ====================================== */}
 
         <section className="stock-resumen">
 
@@ -226,10 +185,6 @@ function ConsultarStock({
           </div>
 
         </section>
-
-        {/* ======================================
-            FILTROS
-        ====================================== */}
 
         <div
           className="mis-filtros"
@@ -264,10 +219,6 @@ function ConsultarStock({
 
         </div>
 
-        {/* ======================================
-            ESTADOS DE CARGA
-        ====================================== */}
-
         {cargando && (
           <p className="mis-vacio">
             Cargando repuestos...
@@ -282,10 +233,6 @@ function ConsultarStock({
             {error}
           </p>
         )}
-
-        {/* ======================================
-            LISTADO DE REPUESTOS
-        ====================================== */}
 
         {!cargando && !error && (
 

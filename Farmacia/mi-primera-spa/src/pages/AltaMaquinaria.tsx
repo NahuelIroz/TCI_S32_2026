@@ -4,7 +4,6 @@ import {
   crearMaquinaConBOM,
   type RepuestoBOMAPI,
 } from "../services/maquinasService";
-import { servicioNotificaciones } from "../services/notificacionesService";
 import "./styles.css";
 
 interface AltaMaquinariaProps {
@@ -55,15 +54,8 @@ export default function AltaMaquinaria({ onBack, onExito }: AltaMaquinariaProps)
 
       setRepuestosGenerados(respuesta.repuestos_generados);
 
-      servicioNotificaciones.enviarNotificacion(
-        "incidente",
-        `🏭 ALTA RN-07: Nueva maquinaria ${nombre} (${codigo}) dada de alta`,
-        ["gerencia@planta.farmacia.com", "encargados@planta.farmacia.com"],
-        `Se ha incorporado ${nombre} en ${sector}. Se generó la lista de ${respuesta.repuestos_generados.length} repuestos obligatorios para stock de seguridad.`
-      );
-
       setMensajeExito(
-        `✓ Máquina ${respuesta.maquina.nombre} registrada en base de datos. Se generaron automáticamente ${respuesta.repuestos_generados.length} repuestos en stock (RN-07).`
+        `✓ Máquina ${respuesta.maquina.nombre} registrada en base de datos. Se generaron ${respuesta.repuestos_generados.length} necesidades de repuestos con stock inicial 0 (sin existencia ficticia, RN-07).`
       );
     } catch (err) {
       setError(
@@ -212,6 +204,9 @@ export default function AltaMaquinaria({ onBack, onExito }: AltaMaquinariaProps)
                       <span className="pedido-id">{rep.codigo}</span>
                       <span className="badge-estado-pedido badge-aprobado">
                         Umbral mínimo: {rep.minimo_sugerido} {rep.unidad}
+                      </span>
+                      <span className="badge-estado-pedido badge-pendiente">
+                        Stock inicial: {rep.disponible} {rep.unidad}
                       </span>
                     </div>
                   </div>

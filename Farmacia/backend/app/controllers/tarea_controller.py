@@ -13,31 +13,19 @@ from app.models.tarea import (
 from app.models.usuario import RolUsuario, Usuario
 from app.services.tarea_service import TareaService
 
-
 router = APIRouter(
     prefix="/api/v1/tareas",
     tags=["Tareas y Reparaciones Planificadas"],
 )
 
-
-# ==========================================
-# ESQUEMAS
-# ==========================================
-
 class ProgresoUpdate(BaseModel):
     progreso: int = Field(ge=0, le=100)
     observaciones: str | None = None
-
 
 class TecnicoRead(BaseModel):
     id: int
     username: str
     nombre: str
-
-
-# ==========================================
-# LISTAR TAREAS
-# ==========================================
 
 @router.get("", response_model=list[TareaRead])
 def listar_tareas(
@@ -64,11 +52,6 @@ def listar_tareas(
         ),
     )
 
-
-# ==========================================
-# MIS TAREAS - MANTENIMIENTO
-# ==========================================
-
 @router.get("/mis-tareas", response_model=list[TareaRead])
 def listar_mis_tareas(
     estado: EstadoTarea | None = None,
@@ -81,11 +64,6 @@ def listar_mis_tareas(
         estado=estado,
         tecnico_asignado_id=usuario.id,
     )
-
-
-# ==========================================
-# TÉCNICOS DISPONIBLES
-# ==========================================
 
 @router.get("/tecnicos", response_model=list[TecnicoRead])
 def listar_tecnicos(
@@ -113,11 +91,6 @@ def listar_tecnicos(
         )
         for tecnico in tecnicos
     ]
-
-
-# ==========================================
-# DETALLE DE TAREA
-# ==========================================
 
 @router.get("/{tarea_id}", response_model=TareaRead)
 def obtener_tarea(
@@ -150,11 +123,6 @@ def obtener_tarea(
         )
 
     return tarea
-
-
-# ==========================================
-# CREAR Y ASIGNAR TAREA
-# ==========================================
 
 @router.post(
     "",
@@ -217,11 +185,6 @@ def crear_tarea(
             status_code=409,
             detail="No se pudo crear la tarea por un conflicto de datos",
         ) from error
-
-
-# ==========================================
-# ACTUALIZAR PROGRESO Y OBSERVACIONES
-# ==========================================
 
 @router.patch(
     "/{tarea_id}/progreso",

@@ -1,9 +1,7 @@
-
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import type { Repuesto } from "../data/repuestos";
-import { reservasIniciales } from "../data/reservas";
 
 import {
   obtenerRepuestos,
@@ -14,8 +12,8 @@ import {
 
 import { obtenerIncidencias, type IncidenciaAPI } from "../services/incidenciasService";
 import { obtenerMaquinas, type MaquinaAPI } from "../services/maquinasService";
+import { obtenerReservas, type ReservaAPI } from "../services/reservasService";
 
-import { servicioNotificaciones } from "../services/notificacionesService";
 import "./styles.css";
 
 interface RegistrarUsoRepuestoProps {
@@ -35,8 +33,6 @@ interface RegistroUso {
   fecha: string;
   ordenTrabajo: string;
 }
-
-const TECNICO_ACTUAL = "Carlos Gómez (Mantenimiento)";
 
 function formatearFecha(fecha: string): string {
   const valor = new Date(fecha);
@@ -59,6 +55,7 @@ export default function RegistrarUsoRepuesto({
   onGenerarPedidoCompra,
 }: RegistrarUsoRepuestoProps) {
   const [listaRepuestos, setListaRepuestos] = useState<Repuesto[]>([]);
+  const [reservas, setReservas] = useState<ReservaAPI[]>([]);
   const [incidencias, setIncidencias] = useState<IncidenciaAPI[]>([]);
   const [maquinas, setMaquinas] = useState<MaquinaAPI[]>([]);
   const [incidenciaId, setIncidenciaId] = useState<number | null>(null);
@@ -99,19 +96,28 @@ export default function RegistrarUsoRepuesto({
 
   const maquina = maquinaSeleccionada?.nombre ?? "";
 
-  // Reservas simuladas: solo para bloqueo provisional.
-  const reservasActivas = reservasIniciales.filter(
+  const reservasActivasRepuesto = reservas.filter(
     (res) =>
-      res.repuestoCodigo === repuestoActual?.codigo &&
+      res.repuesto_id === repuestoActual?.id &&
       res.estado === "Activa"
   );
 
-  const tieneReservasSimuladas = reservasActivas.length > 0;
+  const cantidadReservada =
+    repuestoActual?.reservado ??
+    reservasActivasRepuesto.reduce((acc, r) => acc + r.cantidad, 0);
+
+  const disponibleLibre =
+    repuestoActual?.disponible_libre ??
+    Math.max(0, (repuestoActual?.disponible ?? 0) - cantidadReservada);
 
   async function cargarRepuestos() {
-    const datos = await obtenerRepuestos();
+    const [datos, reservasDB] = await Promise.all([
+      obtenerRepuestos(),
+      obtenerReservas("Activa"),
+    ]);
 
     setListaRepuestos(datos);
+    setReservas(reservasDB);
 
     setRepuestoId((actual) => {
       if (datos.some((r) => r.id === actual)) {
@@ -180,11 +186,15 @@ export default function RegistrarUsoRepuesto({
       try {
         setCargando(true);
 
-        const datos = await obtenerRepuestos();
+        const [datos, reservasDB] = await Promise.all([
+          obtenerRepuestos(),
+          obtenerReservas("Activa"),
+        ]);
 
         if (!activo) return;
 
         setListaRepuestos(datos);
+        setReservas(reservasDB);
         setRepuestoId(datos[0]?.id ?? null);
       } catch (err) {
         if (!activo) return;
@@ -213,9 +223,6 @@ export default function RegistrarUsoRepuesto({
 
     void cargarHistorial(listaRepuestos);
 
-    // El historial se carga al obtener inicialmente los repuestos.
-    // Después de un consumo se actualiza explícitamente.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cargando]);
 
   useEffect(() => {
@@ -276,19 +283,11 @@ export default function RegistrarUsoRepuesto({
       return;
     }
 
-    if (tieneReservasSimuladas) {
+    if (cantidad > disponibleLibre) {
       setError(
-        "Este repuesto tiene reservas registradas en los datos de prueba. " +
-        "Su consumo permanecerá bloqueado hasta conectar las reservas " +
-        "con PostgreSQL."
-      );
-      return;
-    }
-
-    if (cantidad > repuestoActual.disponible) {
-      setError(
-        `RN-01: Stock insuficiente. Disponible: ` +
-        `${repuestoActual.disponible} ${repuestoActual.unidad}. ` +
+        `Stock disponible libre insuficiente (RN-01/RN-05). ` +
+        `Físico: ${repuestoActual.disponible} · Reservado: ${cantidadReservada} · ` +
+        `Libre: ${disponibleLibre} ${repuestoActual.unidad}. ` +
         `Solicitado: ${cantidad}.`
       );
       setMostrarBotonCompra(true);
@@ -306,56 +305,23 @@ export default function RegistrarUsoRepuesto({
           maquina: maquinaSeleccionada.nombre,
           orden_trabajo: ordenTrabajo.trim(),
           motivo: motivo.trim(),
-          tecnico: TECNICO_ACTUAL,
         }
       );
 
       const nuevoStock = resultado.stock_actual;
+      const avisoUmbral = resultado.alerta_umbral_emitida
+        ? " Se emitió automáticamente la alerta de umbral mínimo (RN-02)."
+        : "";
 
       setMensajeExito(
         `✓ RN-01: Se descontaron ${cantidad} ` +
         `${repuestoActual.unidad} de ${repuestoActual.nombre} ` +
         `para ${maquina}. Stock físico restante: ` +
-        `${nuevoStock} ${repuestoActual.unidad}. ` +
-        `Movimiento #${resultado.movimiento.id}.`
+        `${nuevoStock} ${repuestoActual.unidad} ` +
+        `(libre: ${resultado.stock_disponible_libre}). ` +
+        `Movimiento #${resultado.movimiento.id}.${avisoUmbral}`
       );
 
-      // Notificar únicamente después de confirmar el consumo.
-      try {
-        servicioNotificaciones.enviarNotificacion(
-          "cambio_parte",
-          `🔧 USO RN-01: ${cantidad} ${repuestoActual.unidad} consumidas en ${maquina}`,
-          [
-            "encargados@planta.farmacia.com",
-            "supervisores@planta.farmacia.com",
-          ],
-          `Orden ${ordenTrabajo}: ${repuestoActual.nombre} ` +
-          `(${repuestoActual.codigo}). Stock restante: ` +
-          `${nuevoStock} ${repuestoActual.unidad}.`
-        );
-
-        if (nuevoStock <= repuestoActual.minimo) {
-          servicioNotificaciones.enviarNotificacion(
-            "alerta_umbral",
-            `⚠️ ALERTA RN-02: Stock mínimo alcanzado para ${repuestoActual.nombre}`,
-            [
-              "encargados@planta.farmacia.com",
-              "gerencia@planta.farmacia.com",
-              "compras@planta.farmacia.com",
-            ],
-            `El repuesto ${repuestoActual.codigo} cayó a ` +
-            `${nuevoStock} ${repuestoActual.unidad} ` +
-            `(umbral mínimo: ${repuestoActual.minimo}).`
-          );
-        }
-      } catch (errorNotificacion) {
-        console.warn(
-          "El consumo se guardó, pero falló una notificación:",
-          errorNotificacion
-        );
-      }
-
-      // Actualizar la información real.
       try {
         const repuestosActualizados = await cargarRepuestos();
         await cargarHistorial(repuestosActualizados);
@@ -371,10 +337,12 @@ export default function RegistrarUsoRepuesto({
               ? {
                   ...r,
                   disponible: nuevoStock,
+                  reservado: resultado.stock_reservado,
+                  disponible_libre: resultado.stock_disponible_libre,
                   estado:
-                    nuevoStock === 0
+                    resultado.stock_disponible_libre === 0
                       ? "Agotado"
-                      : nuevoStock <= r.minimo
+                      : resultado.stock_disponible_libre <= r.minimo
                       ? "Stock Bajo"
                       : "Disponible",
                 }
@@ -398,7 +366,6 @@ export default function RegistrarUsoRepuesto({
       try {
         await cargarRepuestos();
       } catch {
-        // Se conserva el error original.
       }
     } finally {
       setGuardando(false);
@@ -546,11 +513,19 @@ export default function RegistrarUsoRepuesto({
             </div>
 
             <div>
-              <span>Reservas de prueba: </span>
+              <span>Reservado (RN-05): </span>
               <strong>
-                {tieneReservasSimuladas
-                  ? `${reservasActivas.length} activas (consumo bloqueado)`
-                  : "Ninguna registrada"}
+                {cantidadReservada} {repuestoActual.unidad}
+                {reservasActivasRepuesto.length > 0
+                  ? ` (${reservasActivasRepuesto.length} activas)`
+                  : ""}
+              </strong>
+            </div>
+
+            <div>
+              <span>Disponible Libre: </span>
+              <strong>
+                {disponibleLibre} {repuestoActual.unidad}
               </strong>
             </div>
 
@@ -563,12 +538,11 @@ export default function RegistrarUsoRepuesto({
           </div>
         )}
 
-        {tieneReservasSimuladas && (
+        {repuestoActual && cantidadReservada > 0 && disponibleLibre === 0 && (
           <div className="tablero-bloque mt-sm">
             <p className="subpantalla-descripcion">
-              Este repuesto tiene reservas en los datos de prueba.
-              El consumo está deshabilitado temporalmente hasta
-              implementar la gestión de reservas en PostgreSQL.
+              Todo el stock físico de este repuesto está reservado para mantenimiento preventivo (RN-05).
+              Solicitá al Encargado su liberación antes de consumirlo en otra incidencia.
             </p>
           </div>
         )}
@@ -638,7 +612,7 @@ export default function RegistrarUsoRepuesto({
             !incidenciaSeleccionada ||
             !maquinaSeleccionada ||
             cargandoIncidencias ||
-            tieneReservasSimuladas
+            disponibleLibre <= 0
           }
         >
           {guardando
@@ -708,6 +682,4 @@ export default function RegistrarUsoRepuesto({
     </div>
   );
 }
-
-
 
