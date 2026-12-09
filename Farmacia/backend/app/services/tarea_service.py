@@ -1,15 +1,22 @@
 from sqlmodel import Session, select
 
 from app.models.maquina import Maquina
+from app.models.reserva import EstadoReserva, ReservaEjecutarRequest, ReservaRepuesto
 from app.models.tarea import EstadoTarea, PrioridadTarea, Tarea, TareaCreate, TareaRead, TipoTarea
 from app.models.usuario import Usuario
 from app.repositories.tarea_repository import TareaRepository
+from app.services.reserva_service import ReservaService
 
 
 class TareaService:
 
-    def __init__(self, repository: TareaRepository):
+    def __init__(
+        self,
+        repository: TareaRepository,
+        reserva_service: ReservaService | None = None,
+    ):
         self.repository = repository
+        self.reserva_service = reserva_service or ReservaService()
 
     def listar(
         self,
@@ -92,35 +99,62 @@ class TareaService:
         tarea_id: int,
         nuevo_progreso: int,
         observaciones: str | None = None,
+        usuario: Usuario | None = None,
     ) -> TareaRead:
+        session = self.repository.session
 
-        registro = self.repository.obtener_por_id(tarea_id)
+        try:
+            tarea = session.exec(
+                select(Tarea).where(Tarea.id == tarea_id).with_for_update()
+            ).first()
+            if tarea is None:
+                raise ValueError("La tarea no existe")
 
-        if registro is None:
-            raise ValueError("La tarea no existe")
+            estaba_completada = tarea.estado == EstadoTarea.COMPLETADA
+            tarea.progreso = min(100, max(0, nuevo_progreso))
 
-        tarea, _, _ = registro
+            if tarea.progreso == 100:
+                tarea.estado = EstadoTarea.COMPLETADA
+            elif tarea.estado == EstadoTarea.DEMORADA:
+                tarea.estado = EstadoTarea.DEMORADA
+            elif tarea.progreso > 0:
+                tarea.estado = EstadoTarea.EN_CURSO
+            else:
+                tarea.estado = EstadoTarea.PENDIENTE
 
-        tarea.progreso = min(100, max(0, nuevo_progreso))
+            if observaciones is not None:
+                tarea.observaciones = observaciones
 
-        if tarea.progreso == 100:
-            tarea.estado = EstadoTarea.COMPLETADA
+            session.add(tarea)
 
-        elif tarea.estado == EstadoTarea.DEMORADA:
-            tarea.estado = EstadoTarea.DEMORADA
+            if tarea.estado == EstadoTarea.COMPLETADA and not estaba_completada:
+                reservas_activas = list(
+                    session.exec(
+                        select(ReservaRepuesto)
+                        .where(
+                            ReservaRepuesto.tarea_id == tarea.id,
+                            ReservaRepuesto.estado == EstadoReserva.ACTIVA.value,
+                        )
+                        .with_for_update()
+                    ).all()
+                )
+                for reserva in reservas_activas:
+                    self.reserva_service.ejecutar_sin_commit(
+                        session=session,
+                        reserva_id=reserva.id,
+                        datos=ReservaEjecutarRequest(
+                            orden_trabajo=tarea.codigo,
+                            observaciones=observaciones or tarea.titulo,
+                        ),
+                        usuario=usuario,
+                    )
 
-        elif tarea.progreso > 0:
-            tarea.estado = EstadoTarea.EN_CURSO
-
-        else:
-            tarea.estado = EstadoTarea.PENDIENTE
-
-        if observaciones is not None:
-            tarea.observaciones = observaciones
-
-        self.repository.actualizar(tarea)
-
-        return self.obtener_por_id(tarea_id)
+            session.commit()
+            session.refresh(tarea)
+            return self.obtener_por_id(tarea_id)
+        except Exception:
+            session.rollback()
+            raise
 
 
 TAREAS_SEMILLA = [

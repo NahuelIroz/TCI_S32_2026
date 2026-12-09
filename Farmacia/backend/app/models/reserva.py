@@ -18,6 +18,7 @@ class ReservaRepuesto(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     codigo: str = Field(index=True, unique=True, max_length=50)
     repuesto_id: int = Field(foreign_key="repuestos.id", index=True)
+    tarea_id: int | None = Field(default=None, foreign_key="tareas.id", index=True)
     cantidad: int = Field(gt=0)
     maquina: str = Field(max_length=200)
     fecha_programada: str = Field(default="", max_length=50)
@@ -49,6 +50,7 @@ class ReservaRepuesto(SQLModel, table=True):
 
 class ReservaCreate(SQLModel):
     repuesto_id: int = Field(gt=0)
+    tarea_id: int | None = Field(default=None, gt=0)
     cantidad: int = Field(gt=0)
     maquina: str = Field(min_length=1, max_length=200)
     fecha_programada: str = Field(default="", max_length=50)
@@ -84,6 +86,7 @@ class ReservaRead(SQLModel):
     id: int
     codigo: str
     repuesto_id: int
+    tarea_id: int | None = None
     repuesto_codigo: str
     repuesto_nombre: str
     unidad: str

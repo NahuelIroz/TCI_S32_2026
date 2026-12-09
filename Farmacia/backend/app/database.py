@@ -48,6 +48,7 @@ def create_db_and_tables() -> None:
             conn.execute(text("ALTER TABLE movimientos_stock ADD COLUMN IF NOT EXISTS maquina VARCHAR(200) NULL;"))
             conn.execute(text("ALTER TABLE movimientos_stock ADD COLUMN IF NOT EXISTS orden_trabajo VARCHAR(100) NULL;"))
             conn.execute(text("ALTER TABLE movimientos_stock ADD COLUMN IF NOT EXISTS tecnico VARCHAR(200) NULL;"))
+            conn.execute(text("ALTER TABLE reservas_repuesto ADD COLUMN IF NOT EXISTS tarea_id INTEGER NULL;"))
             conn.execute(
                 text(
                     "ALTER TABLE pedidos_compra "
