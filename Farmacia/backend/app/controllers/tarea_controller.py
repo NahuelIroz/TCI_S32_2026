@@ -228,6 +228,7 @@ def actualizar_progreso(
             tarea_id,
             datos.progreso,
             datos.observaciones,
+            usuario=usuario,
         )
 
     except ValueError as error:

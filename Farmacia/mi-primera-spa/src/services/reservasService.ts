@@ -6,6 +6,7 @@ export interface ReservaAPI {
   id: number;
   codigo: string;
   repuesto_id: number;
+  tarea_id?: number | null;
   repuesto_codigo: string;
   repuesto_nombre: string;
   unidad: string;
@@ -25,6 +26,7 @@ export interface ReservaAPI {
 
 export interface ReservaCreateDTO {
   repuesto_id: number;
+  tarea_id?: number | null;
   cantidad: number;
   maquina: string;
   fecha_programada: string;

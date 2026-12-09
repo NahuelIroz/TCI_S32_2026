@@ -21,9 +21,13 @@ from app.repositories.reserva_repository import ReservaRepository
 
 class RepuestoService:
 
-    def __init__(self):
-        self.repository = RepuestoRepository()
-        self.reserva_repository = ReservaRepository()
+    def __init__(
+        self,
+        repository: RepuestoRepository | None = None,
+        reserva_repository: ReservaRepository | None = None,
+    ):
+        self.repository = repository or RepuestoRepository()
+        self.reserva_repository = reserva_repository or ReservaRepository()
 
     def calcular_estado(self, disponible_libre: int, minimo: int) -> str:
         if disponible_libre <= 0:

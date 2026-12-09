@@ -16,6 +16,7 @@ from app.models.reserva import (
     ReservaRead,
     ReservaRepuesto,
 )
+from app.models.tarea import Tarea
 from app.models.usuario import Usuario
 from app.repositories.reserva_repository import ReservaRepository
 from app.services.notificacion_service import NotificacionService
@@ -23,9 +24,13 @@ from app.services.notificacion_service import NotificacionService
 
 class ReservaService:
 
-    def __init__(self):
-        self.repository = ReservaRepository()
-        self.notificaciones = NotificacionService()
+    def __init__(
+        self,
+        repository: ReservaRepository | None = None,
+        notificaciones: NotificacionService | None = None,
+    ):
+        self.repository = repository or ReservaRepository()
+        self.notificaciones = notificaciones or NotificacionService()
 
     def convertir_a_read(
         self,
@@ -36,6 +41,7 @@ class ReservaService:
             id=reserva.id or 0,
             codigo=reserva.codigo,
             repuesto_id=reserva.repuesto_id,
+            tarea_id=reserva.tarea_id,
             repuesto_codigo=repuesto.codigo if repuesto else "N/A",
             repuesto_nombre=repuesto.nombre if repuesto else "Repuesto no encontrado",
             unidad=repuesto.unidad if repuesto else "unid.",
@@ -69,6 +75,11 @@ class ReservaService:
         usuario: Usuario,
     ) -> ReservaRead:
         try:
+            if datos.tarea_id is not None:
+                tarea = session.get(Tarea, datos.tarea_id)
+                if tarea is None:
+                    raise HTTPException(status_code=404, detail="Tarea asociada no encontrada")
+
             repuesto = self.repository.obtener_repuesto_para_actualizar(
                 session, datos.repuesto_id
             )
@@ -91,6 +102,7 @@ class ReservaService:
             reserva = ReservaRepuesto(
                 codigo=f"TMP-{uuid4().hex[:10]}",
                 repuesto_id=repuesto.id,
+                tarea_id=datos.tarea_id,
                 cantidad=datos.cantidad,
                 maquina=datos.maquina.strip(),
                 fecha_programada=datos.fecha_programada.strip(),
@@ -185,6 +197,120 @@ class ReservaService:
             session.rollback()
             raise
 
+    def ejecutar_sin_commit(
+        self,
+        session: Session,
+        reserva_id: int,
+        datos: ReservaEjecutarRequest,
+        usuario: Usuario | None,
+    ) -> tuple[ReservaRepuesto, Repuesto, MovimientoStock, int, int, bool]:
+        reserva = self.repository.obtener_para_actualizar(session, reserva_id)
+        if reserva is None:
+            raise HTTPException(status_code=404, detail="Reserva no encontrada")
+
+        if reserva.estado != EstadoReserva.ACTIVA.value:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"La reserva {reserva.codigo} ya fue procesada "
+                    f"(estado actual: '{reserva.estado}'). Operación rechazada para evitar doble descuento."
+                ),
+            )
+
+        repuesto = self.repository.obtener_repuesto_para_actualizar(
+            session, reserva.repuesto_id
+        )
+        if repuesto is None:
+            raise HTTPException(status_code=404, detail="Repuesto asociado no encontrado")
+
+        if repuesto.disponible < reserva.cantidad:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Stock físico insuficiente para ejecutar la reserva {reserva.codigo}. "
+                    f"Físico: {repuesto.disponible}, requerido: {reserva.cantidad}."
+                ),
+            )
+
+        stock_anterior = repuesto.disponible
+        repuesto.disponible -= reserva.cantidad
+        session.add(repuesto)
+
+        ejecutor = (
+            f"{usuario.nombre} ({usuario.rol.value})"
+            if usuario is not None
+            else "Sistema"
+        )
+        reserva.estado = EstadoReserva.CONSUMIDA.value
+        reserva.ejecutado_por_id = usuario.id if usuario is not None else None
+        reserva.ejecutado_por = ejecutor
+        reserva.fecha_ejecucion = datetime.now(timezone.utc)
+        session.add(reserva)
+
+        movimiento = MovimientoStock(
+            repuesto_id=repuesto.id,
+            tipo=TipoMovimientoStock.CONSUMO,
+            cantidad=reserva.cantidad,
+            motivo="Ejecución de mantenimiento preventivo RN-10",
+            maquina=reserva.maquina,
+            orden_trabajo=(datos.orden_trabajo.strip() or reserva.codigo),
+            tecnico=ejecutor,
+            observaciones=datos.observaciones.strip() or reserva.motivo,
+        )
+        session.add(movimiento)
+        session.flush()
+
+        reservado_restante = self.repository.sumar_reservado_activo(session, repuesto.id)
+        disponible_libre_post = repuesto.disponible - reservado_restante
+
+        self.notificaciones.emitir_sin_commit(
+            session=session,
+            tipo=TipoNotificacion.CAMBIO_PARTE,
+            asunto=f"EJECUCIÓN RN-10: Consumo de reserva {reserva.codigo} en {reserva.maquina}",
+            destinatarios=[
+                "encargados@planta.farmacia.com",
+                "supervisores@planta.farmacia.com",
+            ],
+            cuerpo=(
+                f"{ejecutor} ejecutó el mantenimiento preventivo {reserva.codigo}, "
+                f"descontando {reserva.cantidad} {repuesto.unidad} de {repuesto.nombre} "
+                f"({repuesto.codigo}). Stock físico restante: {repuesto.disponible}, "
+                f"disponible libre: {disponible_libre_post}."
+            ),
+            repuesto_id=repuesto.id,
+            reserva_id=reserva.id,
+        )
+
+        alerta_umbral_emitida = False
+        if disponible_libre_post <= repuesto.minimo:
+            alerta_umbral_emitida = True
+            self.notificaciones.emitir_sin_commit(
+                session=session,
+                tipo=TipoNotificacion.ALERTA_UMBRAL,
+                asunto=f"ALERTA RN-02: Stock mínimo alcanzado para {repuesto.nombre}",
+                destinatarios=[
+                    "encargados@planta.farmacia.com",
+                    "gerencia@planta.farmacia.com",
+                    "compras@planta.farmacia.com",
+                ],
+                cuerpo=(
+                    f"Tras ejecutar {reserva.codigo}, el repuesto {repuesto.codigo} quedó con "
+                    f"{disponible_libre_post} {repuesto.unidad} disponibles libres "
+                    f"(umbral mínimo: {repuesto.minimo})."
+                ),
+                repuesto_id=repuesto.id,
+                reserva_id=reserva.id,
+            )
+
+        return (
+            reserva,
+            repuesto,
+            movimiento,
+            stock_anterior,
+            disponible_libre_post,
+            alerta_umbral_emitida,
+        )
+
     def ejecutar_preventivo(
         self,
         session: Session,
@@ -193,98 +319,14 @@ class ReservaService:
         usuario: Usuario,
     ) -> ReservaEjecutarRead:
         try:
-            reserva = self.repository.obtener_para_actualizar(session, reserva_id)
-            if reserva is None:
-                raise HTTPException(status_code=404, detail="Reserva no encontrada")
-
-            if reserva.estado != EstadoReserva.ACTIVA.value:
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        f"La reserva {reserva.codigo} ya fue procesada "
-                        f"(estado actual: '{reserva.estado}'). Operación rechazada para evitar doble descuento."
-                    ),
-                )
-
-            repuesto = self.repository.obtener_repuesto_para_actualizar(
-                session, reserva.repuesto_id
-            )
-            if repuesto is None:
-                raise HTTPException(status_code=404, detail="Repuesto asociado no encontrado")
-
-            if repuesto.disponible < reserva.cantidad:
-                raise HTTPException(
-                    status_code=409,
-                    detail=(
-                        f"Stock físico insuficiente para ejecutar la reserva {reserva.codigo}. "
-                        f"Físico: {repuesto.disponible}, requerido: {reserva.cantidad}."
-                    ),
-                )
-
-            stock_anterior = repuesto.disponible
-            repuesto.disponible -= reserva.cantidad
-            session.add(repuesto)
-
-            reserva.estado = EstadoReserva.CONSUMIDA.value
-            reserva.ejecutado_por_id = usuario.id
-            reserva.ejecutado_por = f"{usuario.nombre} ({usuario.rol.value})"
-            reserva.fecha_ejecucion = datetime.now(timezone.utc)
-            session.add(reserva)
-
-            movimiento = MovimientoStock(
-                repuesto_id=repuesto.id,
-                tipo=TipoMovimientoStock.CONSUMO,
-                cantidad=reserva.cantidad,
-                motivo="Ejecución de mantenimiento preventivo RN-10",
-                maquina=reserva.maquina,
-                orden_trabajo=(datos.orden_trabajo.strip() or reserva.codigo),
-                tecnico=reserva.ejecutado_por,
-                observaciones=datos.observaciones.strip() or reserva.motivo,
-            )
-            session.add(movimiento)
-            session.flush()
-
-            reservado_restante = self.repository.sumar_reservado_activo(session, repuesto.id)
-            disponible_libre_post = repuesto.disponible - reservado_restante
-
-            self.notificaciones.emitir_sin_commit(
-                session=session,
-                tipo=TipoNotificacion.CAMBIO_PARTE,
-                asunto=f"EJECUCIÓN RN-10: Consumo de reserva {reserva.codigo} en {reserva.maquina}",
-                destinatarios=[
-                    "encargados@planta.farmacia.com",
-                    "supervisores@planta.farmacia.com",
-                ],
-                cuerpo=(
-                    f"{reserva.ejecutado_por} ejecutó el mantenimiento preventivo {reserva.codigo}, "
-                    f"descontando {reserva.cantidad} {repuesto.unidad} de {repuesto.nombre} "
-                    f"({repuesto.codigo}). Stock físico restante: {repuesto.disponible}, "
-                    f"disponible libre: {disponible_libre_post}."
-                ),
-                repuesto_id=repuesto.id,
-                reserva_id=reserva.id,
-            )
-
-            alerta_umbral_emitida = False
-            if disponible_libre_post <= repuesto.minimo:
-                alerta_umbral_emitida = True
-                self.notificaciones.emitir_sin_commit(
-                    session=session,
-                    tipo=TipoNotificacion.ALERTA_UMBRAL,
-                    asunto=f"ALERTA RN-02: Stock mínimo alcanzado para {repuesto.nombre}",
-                    destinatarios=[
-                        "encargados@planta.farmacia.com",
-                        "gerencia@planta.farmacia.com",
-                        "compras@planta.farmacia.com",
-                    ],
-                    cuerpo=(
-                        f"Tras ejecutar {reserva.codigo}, el repuesto {repuesto.codigo} quedó con "
-                        f"{disponible_libre_post} {repuesto.unidad} disponibles libres "
-                        f"(umbral mínimo: {repuesto.minimo})."
-                    ),
-                    repuesto_id=repuesto.id,
-                    reserva_id=reserva.id,
-                )
+            (
+                reserva,
+                repuesto,
+                movimiento,
+                stock_anterior,
+                disponible_libre_post,
+                alerta_umbral_emitida,
+            ) = self.ejecutar_sin_commit(session, reserva_id, datos, usuario)
 
             session.commit()
             session.refresh(reserva)
@@ -308,6 +350,7 @@ RESERVAS_SEMILLA = [
     {
         "codigo": "RES-2026-001",
         "repuesto_codigo": "SKU-6204-2R",
+        "tarea_codigo": None,
         "cantidad": 4,
         "maquina": "Envasadora Rotativa #03",
         "fecha_programada": "30/10/2026",
@@ -318,6 +361,7 @@ RESERVAS_SEMILLA = [
     {
         "codigo": "RES-2026-002",
         "repuesto_codigo": "SKU-VLV-420",
+        "tarea_codigo": "TAR-2026-082",
         "cantidad": 2,
         "maquina": "Prensa Hidráulica H-12",
         "fecha_programada": "02/11/2026",
@@ -328,6 +372,7 @@ RESERVAS_SEMILLA = [
     {
         "codigo": "RES-2026-003",
         "repuesto_codigo": "SKU-FLT-880",
+        "tarea_codigo": None,
         "cantidad": 3,
         "maquina": "Compresor Central C-01",
         "fecha_programada": "25/10/2026",
@@ -350,9 +395,18 @@ def seed_reservas_si_no_existen(session: Session) -> None:
         if repuesto is None or repuesto.id is None:
             continue
 
+        tarea_id = None
+        if item.get("tarea_codigo"):
+            tarea = session.exec(
+                select(Tarea).where(Tarea.codigo == item["tarea_codigo"])
+            ).first()
+            if tarea is not None:
+                tarea_id = tarea.id
+
         reserva = ReservaRepuesto(
             codigo=item["codigo"],
             repuesto_id=repuesto.id,
+            tarea_id=tarea_id,
             cantidad=item["cantidad"],
             maquina=item["maquina"],
             fecha_programada=item["fecha_programada"],
