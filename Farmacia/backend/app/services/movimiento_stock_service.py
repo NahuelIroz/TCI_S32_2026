@@ -25,10 +25,15 @@ from app.services.notificacion_service import NotificacionService
 
 class MovimientoStockService:
 
-    def __init__(self):
-        self.repository = MovimientoStockRepository()
-        self.reserva_repository = ReservaRepository()
-        self.notificaciones = NotificacionService()
+    def __init__(
+        self,
+        repository: MovimientoStockRepository | None = None,
+        reserva_repository: ReservaRepository | None = None,
+        notificaciones: NotificacionService | None = None,
+    ):
+        self.repository = repository or MovimientoStockRepository()
+        self.reserva_repository = reserva_repository or ReservaRepository()
+        self.notificaciones = notificaciones or NotificacionService()
 
     def registrar_ingreso(
         self,

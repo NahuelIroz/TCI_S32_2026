@@ -39,9 +39,13 @@ TRANSICIONES_COMPRA = {
 
 class PedidoCompraService:
 
-    def __init__(self):
-        self.repository = PedidoCompraRepository()
-        self.notificaciones = NotificacionService()
+    def __init__(
+        self,
+        repository: PedidoCompraRepository | None = None,
+        notificaciones: NotificacionService | None = None,
+    ):
+        self.repository = repository or PedidoCompraRepository()
+        self.notificaciones = notificaciones or NotificacionService()
 
     def convertir_a_read(
         self,
